@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Document version** | 1.6 (Gym-test open question) |
+| **Document version** | 1.7 (Cycle Review details) |
 | **Date** | 17 December 2026 |
 | **Status** | Approved for the design phase |
 | **Platform** | iOS + Android (React Native, Expo) |
@@ -260,6 +260,7 @@ The app goes beyond the Notion version by letting the user choose from plan temp
     - **Fixed:** suggested 1RM = current 1RM + a fixed increment (set per unit, e.g. +5 kg / +10 lb)
     - **None:** no increase is suggested (e.g. a taper phase)
   - **Rounding:** see FR-3.6.
+  - **At least one increment:** if a percentage or fixed suggestion (including a fallback) rounds back to the current 1RM, the suggestion is the current 1RM plus one load increment instead. Otherwise a light lift on a small percentage would never progress: 40 kg × 1.025 = 41, which rounds to 40 (AC-72).
 - **FR-3.6** **Rounding:** prescribed loads and suggested 1RMs are rounded to the nearest load increment **in the user's display unit** (FR-1.6), with ties rounded down.
   - An lb user sees clean lb numbers (e.g. 185 lb), never converted values like 83.9 kg → 185.0 lb.
   - The rounded display value is converted to kg for storage without further rounding.
@@ -1090,6 +1091,9 @@ Suggested bottom tabs: **Today · Week · Plans · Progress · More** (More hold
   - **Then** its row reads "Work up to 1–3 @ RPE 8"
   - **Given** a set with no target RPE
   - **Then** no RPE is shown
+- **AC-72 A rule smaller than one increment**
+  - **Given** an overhead press 1RM of 40 kg, a +2.5% rule and a 2.5 kg increment
+  - **Then** 40 × 1.025 = 41 would round back to 40 kg, so the review suggests 42.5 kg (one increment more), labelled "+2.5% rule"
 
 ---
 
@@ -1197,7 +1201,7 @@ Each release is shippable on its own. Build only what is tagged for the current 
   - FR-3.9 (Final Review without Test Day)
   - FR-3.10–3.12 and FR-3.14–3.15
 - **Engineering:** all NFRs
-- **Acceptance tests:** AC-1 to AC-12, AC-14 to AC-17, AC-19, AC-20, AC-23 to AC-31, AC-35 to AC-45, AC-47 to AC-51, AC-53 to AC-57, AC-60 to AC-66, AC-68 to AC-71
+- **Acceptance tests:** AC-1 to AC-12, AC-14 to AC-17, AC-19, AC-20, AC-23 to AC-31, AC-35 to AC-45, AC-47 to AC-51, AC-53 to AC-57, AC-60 to AC-66, AC-68 to AC-72
 
 ### v1.1 — Periodisation
 **Goal:** support real blocks and peaking.
@@ -1270,3 +1274,4 @@ See §8 Future Considerations.
 | | | • New acceptance criterion AC-70; release plan updated |
 | 1.5 | 22 Sep 2026 | Today shows RPE targets (design decision D-36): FR-7.2 lists each exercise's target RPE, and a top set reads "Work up to … @ RPE …". New acceptance criterion AC-71 (v1.0). |
 | 1.6 | 17 Dec 2026 | Gym-test findings (design decision D-45): Open Question 3 added, on estimating a 1RM in the first session instead of at plan setup (§9). No requirement or acceptance-criterion changes. |
+| 1.7 | 17 Dec 2026 | Cycle Review details (design decision D-47): FR-3.5 suggests at least one load increment when a percentage or fixed rule would round back to the current 1RM. New acceptance criterion AC-72 (v1.0). |
