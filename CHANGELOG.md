@@ -8,6 +8,24 @@ SRS §11 (v1.0 Core Loop, v1.1 Periodisation, v1.2 Insight & Polish).
 
 ## [Unreleased]
 
+### Changed
+
+- Gym-test findings, round 1 (D-45, `docs/GYM_TEST.md`). Three simulated lifters used the app
+  through a week each, and these changes followed:
+  - The number keypad shows the pre-filled value selected, and the first key replaces it.
+    Typing 3 over 5 reps had given 53.
+  - A load typed on a set still to do fills the exercise's later sets still to do, so a new
+    accessory's weight is typed once. Top sets, warm-ups and done sets keep theirs.
+  - Session messages show above the rest bar, and screen readers announce them.
+  - A session finished 2 hours or more after its last set ends at that set, and the summary
+    says "Ended at 20:46, your last set".
+  - On a rest day, Today's week matches the week shown under it.
+  - Exercises with a top set and back-off sets show a line for each on Today, Workout detail
+    and the template preview: "Top 1–3 · 97.5 kg", then "3 × 5 · 80 kg".
+  - "Estimate it for me" offers "6+" reps and "Under 7" RPE, and says what to do instead.
+  - Plan setup says a cautious 1RM guess is fine, and when it can still be changed.
+  - "+ Add set" names its exercise for screen readers, and the exercise menu has View history.
+
 ### Added
 
 - Week and progress (build plan Slice 9, FR-8.1–8.4, D-7, AC-51): the Week tab shows the

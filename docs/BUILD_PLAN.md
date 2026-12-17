@@ -21,7 +21,7 @@ can be checked. Its "Done when" check must pass before the next slice starts.
 | 4 | Shell, design system, Today (read-only) | **Done** |
 | 5 | Start a plan from a template | **Done** |
 | 6 | Log a session | **Done** |
-| ✓ | Checkpoint: gym test (runs alongside 7–9) | Next |
+| ✓ | Checkpoint: gym test (runs alongside 7–9) | In progress: simulated round done, real gym to do |
 | 7 | PRs and history | **Done** |
 | 8 | Double progression | **Done** |
 | 9 | Week and progress | **Done** |
@@ -150,6 +150,9 @@ Train with the app for 1–2 weeks as soon as Slice 6 is on a phone. Slices 7–
 
 - **Done when:** findings are logged, and DESIGN §6 and §7 are updated through `/spec-change`
   before Slice 10 starts. Screens built after this point follow the updated design.
+- **Findings:** `docs/GYM_TEST.md`. Round 1 was simulated, with three personas on the real
+  screens (`test/app/gymsim/`); its design changes are D-45. Round 2, training with the app on a
+  phone, is still to do, together with the Android notification spike (D-43).
 
 ### Slice 7 — PRs and history
 
