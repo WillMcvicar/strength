@@ -25,7 +25,7 @@ can be checked. Its "Done when" check must pass before the next slice starts.
 | 7 | PRs and history | **Done** |
 | 8 | Double progression | **Done** |
 | 9 | Week and progress | **Done** |
-| 10 | Missed workouts and schedule changes | |
+| 10 | Missed workouts and schedule changes | **Done** |
 | 11 | Cycle Review and Final Review | |
 | 12 | Plan builder | |
 | 13 | Skill Library | |
@@ -197,6 +197,17 @@ rescheduling, and the `reconcile` service.
   AC-12, AC-15, AC-19, AC-47, AC-48.
 - Earlier than the builder, because a missed session happens on day two. A plan built from scratch
   can wait.
+- **Built:** AC-6, AC-11, AC-12, AC-15, AC-19, AC-47 and AC-48 have tests, from the core rules
+  through the services to the screens. `reconcile` runs at launch, on return to the app and at
+  midnight; its review steps (D-21) come with Slice 11. The details the docs left open are D-46.
+- **Decided while building:**
+  - The schedule history, with Undo, sits on the plan overview until Plan Detail (Slice 12).
+  - When the plan's last day has passed with workouts missed, Today says so and offers Push rest
+    back. Finish plan comes with the Final Review (Slice 11). A plan whose workouts are all done
+    or skipped completes by itself.
+  - The workout-day reminder is built but stays off until Settings adds its switch (Slice 14).
+  - The missed card's buttons act on the oldest missed workout; the others are listed under it
+    and open Workout detail.
 
 ### Slice 11 — Cycle Review and Final Review
 
