@@ -1,6 +1,6 @@
 // Plan dates for display (DESIGN §7): "Wed 16 Sep", spoken as "Wednesday 16 September". Dates stay
 // YYYY-MM-DD strings; weekday comes from src/core/dates, never from Date in the local zone.
-import { localDateFrom, toDisplay, weekday, type LocalDate, type Unit } from '@/core';
+import { localDateFrom, shortDay, toDisplay, weekday, type LocalDate, type Unit } from '@/core';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = [
@@ -25,8 +25,7 @@ const parts = (date: LocalDate) => ({
 });
 
 export function formatDay(date: LocalDate): string {
-  const p = parts(date);
-  return `${p.day.slice(0, 3)} ${p.date} ${p.month.slice(0, 3)}`;
+  return shortDay(date);
 }
 
 /** A day in a week list (§7.3): "Wed 16". */

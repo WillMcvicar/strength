@@ -78,6 +78,17 @@ export function blueprintRepository(o: Orm) {
       await o.update(cycleSlot).set(patch).where(eq(cycleSlot.id, id));
     },
 
+    /** Every workout of every phase of a plan, for names and schedule order (§3.8). */
+    async workoutsOfPlan(planId: string): Promise<CycleWorkout[]> {
+      const rows = await o
+        .select({ workout: cycleWorkout })
+        .from(cycleWorkout)
+        .innerJoin(phase, eq(phase.id, cycleWorkout.phaseId))
+        .where(eq(phase.planId, planId))
+        .orderBy(asc(phase.sortOrder), asc(cycleWorkout.sortOrder));
+      return rows.map((r) => r.workout);
+    },
+
     /** Every slot of every phase of a plan, in phase then cycle-week order. */
     async slotsOfPlan(planId: string): Promise<CycleSlot[]> {
       const rows = await o

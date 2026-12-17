@@ -8,7 +8,42 @@ SRS §11 (v1.0 Core Loop, v1.1 Periodisation, v1.2 Insight & Polish).
 
 ## [Unreleased]
 
+### Changed
+
+- Gym-test findings, round 1 (D-45, `docs/GYM_TEST.md`). Three simulated lifters used the app
+  through a week each, and these changes followed:
+  - The number keypad shows the pre-filled value selected, and the first key replaces it.
+    Typing 3 over 5 reps had given 53.
+  - A load typed on a set still to do fills the exercise's later sets still to do, so a new
+    accessory's weight is typed once. Top sets, warm-ups and done sets keep theirs.
+  - Session messages show above the rest bar, and screen readers announce them.
+  - A session finished 2 hours or more after its last set ends at that set, and the summary
+    says "Ended at 20:46, your last set".
+  - On a rest day, Today's week matches the week shown under it.
+  - Exercises with a top set and back-off sets show a line for each on Today, Workout detail
+    and the template preview: "Top 1–3 · 97.5 kg", then "3 × 5 · 80 kg".
+  - "Estimate it for me" offers "6+" reps and "Under 7" RPE, and says what to do instead.
+  - Plan setup says a cautious 1RM guess is fine, and when it can still be changed.
+  - "+ Add set" names its exercise for screen readers, and the exercise menu has View history.
+- Two workouts on the same day are always listed in their cycle order (DESIGN §3.8), not in
+  the order their records were made.
+
 ### Added
+
+- Missed workouts and schedule changes (build plan Slice 10, FR-4.5–4.7, FR-4.12–4.14, FR-7.6,
+  FR-12.5, AC-6, AC-11, AC-12, AC-15, AC-19, AC-47, AC-48): Today shows missed workouts above
+  the day's card, oldest first, with Do now and push the rest back, Move this one only, and Skip.
+- Push back and pull forward, from Workout detail or Today's ⋯ menu, with a preview of every date
+  that changes and the new end date. A shift is refused, with the reason, if it would put two
+  workouts on one day or move one to before today or before the last finished workout.
+- Move one workout to another day, with a warning when that day already has one (D-4).
+- Schedule history on the plan overview (Week → View whole plan), with Undo for the latest change
+  while none of the workouts it moved has been done or skipped since (C-3).
+- When the plan's last day has passed with workouts missed, Today says so and offers Push rest
+  back. A plan whose workouts are all done or skipped completes by itself.
+- The plan is brought up to date at launch, on return to the app and at midnight. The
+  workout-day reminder is rescheduled each time and after every change, but stays off until
+  Settings adds its switch.
 
 - Week and progress (build plan Slice 9, FR-8.1–8.4, D-7, AC-51): the Week tab shows the
   calendar week from the week-start setting, each day's workouts with their status (two on a

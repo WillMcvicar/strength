@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 import { DatabaseProvider, useOpenDatabase } from '@/features/database';
 import { useDisclaimer } from '@/features/disclaimer';
 import { useOnboarding } from '@/features/onboarding';
+import { useReconcile } from '@/features/reconcile';
 import { ActiveWhileFocused } from '@/features/screenActivity';
 import { fontSources } from '@/ui/fonts';
 import { useColors } from '@/ui/theme';
@@ -38,6 +39,8 @@ export default function RootLayout() {
 function AppStack() {
   const disclaimer = useDisclaimer();
   const onboarding = useOnboarding();
+  // §2.5: on start, on return to the foreground and at midnight; before the first screen reads.
+  useReconcile();
   if (disclaimer.status === 'loading' || onboarding.status === 'loading') return null;
   if (disclaimer.status === 'failed') {
     return <DatabaseFailed message={disclaimer.error?.message ?? 'Unknown error'} />;

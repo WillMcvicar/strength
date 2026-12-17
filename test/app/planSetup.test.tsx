@@ -143,6 +143,18 @@ describe('FR-3.3 step 3, the 1RMs', () => {
     expect(screen.getByText('Add a 1RM for Bench press')).toBeOnTheScreen();
   });
 
+  it('D-45: says a cautious guess is fine, and when it can still change (FR-3.3b)', async () => {
+    ready();
+    await render(<PlanSetupScreen />);
+    await goTo(3);
+
+    expect(
+      screen.getByText(
+        'Not sure? A cautious guess is fine. You can change it until you log your first workout, and at each cycle review.',
+      ),
+    ).toBeOnTheScreen();
+  });
+
   it('enables "Start plan" once every 1RM is filled, and starts with what was entered', async () => {
     ready();
     await render(<PlanSetupScreen />);
@@ -235,6 +247,37 @@ describe('FR-3.3 step 3, the 1RMs', () => {
       oneRmKg: 120,
     });
     expect(screen.getByLabelText('Bench press one rep max in kg')).toHaveDisplayValue('120');
+  });
+
+  it('D-45: "6+" reps and "Under 7" RPE show the §3.5 guidance and keep Next disabled', async () => {
+    ready({ skills: [{ skillId: 'skill_bench_press', name: 'Bench press', oneRmKg: null }] });
+    await render(<PlanSetupScreen />);
+    await goTo(3);
+
+    await fireEvent.press(screen.getByText("Don't know it? Estimate it for me"));
+    await fireEvent.press(screen.getByText('Next'));
+    await fireEvent.changeText(screen.getByLabelText('Test set weight in kg'), '100');
+    await fireEvent.press(screen.getByText('Next'));
+
+    const reps = within(screen.getByLabelText('Reps you completed'));
+    const rpe = within(screen.getByLabelText('How hard it felt (RPE)'));
+    const next = () => screen.getByRole('button', { name: 'Next' });
+
+    // The guidance shows as soon as the answer is picked, before the other one.
+    await fireEvent.press(reps.getByLabelText('6 or more'));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Too many reps — use a heavier load and try again.',
+    );
+    expect(next()).toBeDisabled();
+
+    await fireEvent.press(reps.getByLabelText('5'));
+    await fireEvent.press(rpe.getByLabelText('Under 7'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Too easy — add weight and try again.');
+    expect(next()).toBeDisabled();
+
+    await fireEvent.press(rpe.getByLabelText('8'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(next()).toBeEnabled();
   });
 
   it('treats a zero or empty 1RM as missing', async () => {

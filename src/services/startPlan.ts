@@ -9,6 +9,7 @@ import { repositories } from '@/data/repositories';
 
 import { exclusive, type ServiceContext, type ServiceResult } from './context';
 import { isTracked } from './doubleProgression';
+import { reconcileTx } from './reconcile';
 
 export interface StartPlanInput {
   planId: string;
@@ -166,7 +167,7 @@ export async function startPlanTx(
     status: 'active',
     updatedAt: ctx.now,
   });
-  // TODO(reviews slice): finish with reconcile(ctx.today) once it exists (DESIGN §2.5).
+  await reconcileTx(r, ctx); // §2.5
 
   return { ok: true, plannedCount: planned.length };
 }

@@ -1,10 +1,10 @@
 // The generated schedule (FR-4.2). "Missed" is derived, never stored (DESIGN §3.7).
-import { and, asc, eq, gte, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
 
 import type { LocalDate, PlannedWorkout } from '@/core/types';
 
 import type { Orm } from '../orm';
-import { plannedWorkout } from '../schema';
+import { cycleWorkout, plannedWorkout } from '../schema';
 
 export type PlannedWorkoutPatch = Partial<
   Pick<
@@ -13,9 +13,16 @@ export type PlannedWorkoutPatch = Partial<
   >
 >;
 
+/**
+ * Schedule order (DESIGN §3.8): date, plan week, then the workout's place in its cycle, so two
+ * workouts on one day (D-4) always come in the same order. Core's `scheduleOrder` matches it.
+ */
 const inScheduleOrder = [
   asc(plannedWorkout.scheduledDate),
   asc(plannedWorkout.weekIndex),
+  asc(
+    sql`(select ${cycleWorkout.sortOrder} from ${cycleWorkout} where ${cycleWorkout.id} = ${plannedWorkout.cycleWorkoutId})`,
+  ),
   asc(plannedWorkout.id),
 ] as const;
 

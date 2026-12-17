@@ -3,6 +3,8 @@
 // to 8, 90 kilograms". A superset shows a bracket.
 import { StyleSheet, Text, View } from 'react-native';
 
+import type { Unit } from '@/core';
+
 import { useColors } from '../theme';
 import { spacing } from '../tokens';
 import { useTypography } from '../typography';
@@ -11,18 +13,25 @@ import { LoadText, spokenLoad, type LoadTextProps } from './LoadText';
 export type SetTarget =
   { reps: readonly [number] | readonly [number, number] } | { seconds: number };
 
-export interface ExerciseCardProps {
-  name: string;
+/** A run of identical working sets (D-45). */
+export interface ExerciseGroup {
   sets: number;
   /** null for an exercise with no reps or time, e.g. completion only. */
   target: SetTarget | null;
-  load?: LoadTextProps;
+  load?: Omit<LoadTextProps, 'unit'> | null;
   /** The target RPE, if the set has one (D-36). */
   rpe?: { min: number; max: number } | null;
   /** A top set reads "Work up to 1–3 @ RPE 8" (D-19, D-36). */
   topSet?: boolean;
   /** "60 kg ↑": the load went up since last time (double progression, FR-3.15). */
   increased?: boolean;
+}
+
+export interface ExerciseCardProps {
+  name: string;
+  /** One when the working sets are uniform, one per run when they differ (D-45). */
+  groups: readonly ExerciseGroup[];
+  unit: Unit;
   inSuperset?: boolean;
 }
 
@@ -56,27 +65,65 @@ function prescription(target: SetTarget): { shown: string; spoken: string } {
     : { shown: `${min}–${max}`, spoken: `${min} to ${max} reps` };
 }
 
-export function ExerciseCard({
-  name,
-  sets,
-  target,
-  load,
-  rpe = null,
-  topSet = false,
-  increased = false,
-  inSuperset = false,
-}: ExerciseCardProps) {
+/** "5 × 5", or "Top 1–3" for a top set among other sets (D-45). */
+function groupText(g: ExerciseGroup, labelTop: boolean): { shown: string; spoken: string } | null {
+  if (!g.target) return null;
+  const { shown, spoken } = prescription(g.target);
+  if (labelTop && g.topSet) {
+    return {
+      shown: `${g.sets > 1 ? `${g.sets} × ` : ''}Top ${shown}`,
+      spoken: `${g.sets > 1 ? `${g.sets} top sets` : 'top set'} of ${spoken}`,
+    };
+  }
+  return { shown: `${g.sets} × ${shown}`, spoken: `${count(g.sets, 'set', 'sets')} of ${spoken}` };
+}
+
+function spokenGroup(g: ExerciseGroup, unit: Unit, labelTop: boolean): string {
+  const text = groupText(g, labelTop);
+  const rpeLine = g.rpe ? targetEffort(g.rpe, g.target, g.topSet ?? false) : null;
+  return [
+    ...(text ? [text.spoken] : []),
+    ...(rpeLine ? [rpeLine.spoken] : []),
+    ...(g.load ? [spokenLoad(g.load.kg, unit, g.load.perSide, g.load.added)] : []),
+    ...(g.load && g.increased ? ['up from last time'] : []),
+  ].join(', ');
+}
+
+export function ExerciseCard({ name, groups, unit, inSuperset = false }: ExerciseCardProps) {
   const c = useColors();
   const type = useTypography();
-  const shown = target ? `${sets} × ${prescription(target).shown}` : null;
-  const rpeLine = rpe ? targetEffort(rpe, target, topSet) : null;
+  const split = groups.length > 1;
   const summary = [
     `${inSuperset ? 'Superset: ' : ''}${name}`,
-    ...(target ? [`${count(sets, 'set', 'sets')} of ${prescription(target).spoken}`] : []),
-    ...(rpeLine ? [rpeLine.spoken] : []),
-    ...(load ? [spokenLoad(load.kg, load.unit, load.perSide, load.added)] : []),
-    ...(load && increased ? ['up from last time'] : []),
-  ].join(', ');
+    groups
+      .map((g) => spokenGroup(g, unit, split))
+      .filter(Boolean)
+      .join('; then '),
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  const line = (g: ExerciseGroup) => {
+    const text = groupText(g, split);
+    return (
+      <>
+        {text && <Text style={[type.body, { color: c.inkMuted }]}>{text.shown}</Text>}
+        {g.load && <LoadText {...g.load} unit={unit} />}
+        {g.load && g.increased && <Text style={[type.body, { color: c.plateGreen }]}>↑</Text>}
+      </>
+    );
+  };
+  const rpeLine = (g: ExerciseGroup) => {
+    const rpe = g.rpe ? targetEffort(g.rpe, g.target, g.topSet ?? false) : null;
+    return (
+      rpe && (
+        <Text style={[type.caption, { color: g.topSet ? c.plateBlue : c.inkMuted }]}>
+          {rpe.shown}
+        </Text>
+      )
+    );
+  };
+  const [only] = groups;
 
   return (
     <View
@@ -86,15 +133,16 @@ export function ExerciseCard({
     >
       <View style={styles.row}>
         <Text style={[type.body, styles.name, { color: c.ink }]}>{name}</Text>
-        {shown && <Text style={[type.body, { color: c.inkMuted }]}>{shown}</Text>}
-        {load && <LoadText {...load} />}
-        {load && increased && <Text style={[type.body, { color: c.plateGreen }]}>↑</Text>}
+        {!split && only && line(only)}
       </View>
-      {rpeLine && (
-        <Text style={[type.caption, { color: topSet ? c.plateBlue : c.inkMuted }]}>
-          {rpeLine.shown}
-        </Text>
-      )}
+      {!split && only && rpeLine(only)}
+      {split &&
+        groups.map((g, i) => (
+          <View key={i} style={styles.group}>
+            <View style={styles.row}>{line(g)}</View>
+            {rpeLine(g)}
+          </View>
+        ))}
     </View>
   );
 }
@@ -104,5 +152,6 @@ const styles = StyleSheet.create({
   // Wraps rather than truncating at 200% text (§6.3).
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: spacing.sm },
   name: { flexGrow: 1, flexShrink: 1, minWidth: '40%' },
+  group: { gap: spacing.xs / 2, paddingLeft: spacing.md },
   superset: { borderLeftWidth: 3, paddingLeft: spacing.sm },
 });

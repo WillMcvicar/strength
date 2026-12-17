@@ -6,6 +6,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   BackHandler,
   ScrollView,
   StyleSheet,
@@ -123,6 +124,11 @@ function Session({ session, pastEdit = false }: { session: SessionView; pastEdit
   const find = (setId: string) => allSets.find((x) => x.set.id === setId);
   const next = nextSetId(session.exercises);
 
+  // iOS doesn't read a new alert on its own; Android uses the live region (D-45).
+  useEffect(() => {
+    if (message) AccessibilityInfo.announceForAccessibility(message);
+  }, [message]);
+
   const report = (result: ActionResult) => {
     setMessage(result.ok ? null : result.message);
     return result.ok;
@@ -212,7 +218,9 @@ function Session({ session, pastEdit = false }: { session: SessionView; pastEdit
     if (!result.ok) return setMessage(result.message);
     successHaptic();
     void stopRest();
-    router.replace(`/session/summary/${session.id}`);
+    // D-45: the summary says so when the session ended at its last set, not now.
+    const ended = result.summary.endedAtLastActivity;
+    router.replace(`/session/summary/${session.id}${ended ? `?ended=${ended}` : ''}`);
   };
 
   /** Edit mode's Done: a set still waiting for its RPE would be left undone, so say so. */
@@ -284,11 +292,6 @@ function Session({ session, pastEdit = false }: { session: SessionView; pastEdit
       )}
 
       <ScrollView ref={scroll} contentContainerStyle={styles.content}>
-        {message && (
-          <Text accessibilityRole="alert" style={[type.body, { color: c.plateRedText }]}>
-            {message}
-          </Text>
-        )}
         {session.exercises.length === 0 && (
           <Text style={[type.body, { color: c.inkMuted }]}>
             No exercises yet. Add one to start logging.
@@ -406,6 +409,7 @@ function Session({ session, pastEdit = false }: { session: SessionView; pastEdit
             ))}
             <Button
               label="+ Add set"
+              accessibilityLabel={`Add a set to ${exercise.name}`}
               variant="ghost"
               onPress={() => void actions.addSet(exercise.id).then(report)}
             />
@@ -425,6 +429,18 @@ function Session({ session, pastEdit = false }: { session: SessionView; pastEdit
         />
       </ScrollView>
 
+      {message && (
+        // D-45: pinned above the rest bar, where a lifter scrolled down to a set can see it.
+        <View style={[styles.message, { backgroundColor: c.surface, borderColor: c.plateRed }]}>
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="assertive"
+            style={[type.body, { color: c.plateRedText }]}
+          >
+            {message}
+          </Text>
+        </View>
+      )}
       {!pastEdit && <RestBar />}
 
       <EditSheet
@@ -592,6 +608,13 @@ function Menus({
                 },
               ]
             : []),
+          {
+            label: 'View history',
+            onPress: () => {
+              close();
+              router.push(`/skill/${exercise.skillId}`);
+            },
+          },
           {
             label: 'Remove exercise',
             destructive: true,
@@ -776,6 +799,13 @@ function SessionDetails({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  message: {
+    marginHorizontal: spacing.sm,
+    marginBottom: spacing.xs,
+    padding: spacing.sm,
+    borderWidth: 1,
+    borderRadius: radius.card,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

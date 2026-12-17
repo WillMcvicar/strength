@@ -61,3 +61,28 @@ export function firstOnOrAfter(d: LocalDate, targetWeekday: number): LocalDate {
 export function daysBetween(a: LocalDate, b: LocalDate): number {
   return Math.round((toUtc(b) - toUtc(a)) / DAY_MS);
 }
+
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_NAMES = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/**
+ * A plan date as the app writes it (DESIGN §7): "Wed 16 Sep". In core because stored text uses it
+ * too: schedule history summaries are written when a change is made (§4.3).
+ */
+export function shortDay(d: LocalDate): string {
+  const [, m, day] = parts(d);
+  return `${DAY_NAMES[weekday(d)]} ${day} ${MONTH_NAMES[m - 1]}`;
+}

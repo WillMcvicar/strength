@@ -135,8 +135,12 @@ export interface WorkoutDetailView {
   durationMin: number;
   /** The finished workout's session, or the one under way, to open. */
   sessionId: string | null;
-  /** Only today's workout starts here (FR-9.1); a missed one waits for FR-7.6's options. */
+  /** Only today's workout starts as it is (FR-9.1). */
   canStart: boolean;
+  /** A missed one is done now by moving it to today with the rest behind it (FR-7.6, §8.4). */
+  canDoNow: boolean;
+  /** Move, Skip and the shifts: for a workout still to do (FR-4.5, FR-4.7, FR-4.12, §7.3). */
+  canReschedule: boolean;
 }
 
 /** Null when the workout no longer exists. */
@@ -192,6 +196,8 @@ async function readWorkoutDetail(
     durationMin: estimatedDurationMin(rows),
     sessionId: inProgress?.id ?? (status === 'completed' ? workout.sessionId : null),
     canStart: status === 'today',
+    canDoNow: status === 'missed',
+    canReschedule: status === 'today' || status === 'upcoming' || status === 'missed',
   };
 }
 

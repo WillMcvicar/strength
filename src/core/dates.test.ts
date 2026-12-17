@@ -1,6 +1,14 @@
 // DESIGN §3.15, §9.4 (NFR-12). Every case must hold under TZ=Pacific/Auckland, America/New_York
 // and UTC, which CI runs; the functions use Date.UTC only, so local time can never leak in.
-import { addDays, daysBetween, firstOnOrAfter, isLocalDate, localDateFrom, weekday } from './dates';
+import {
+  addDays,
+  daysBetween,
+  firstOnOrAfter,
+  isLocalDate,
+  localDateFrom,
+  shortDay,
+  weekday,
+} from './dates';
 
 describe('localDateFrom', () => {
   it('pads month and day to YYYY-MM-DD', () => {
@@ -152,5 +160,16 @@ describe('isLocalDate', () => {
     expect(() => addDays('2026-02-30', 1)).toThrow(/local date/i);
     expect(() => weekday('nope')).toThrow(/local date/i);
     expect(() => daysBetween('2026-09-14', '2026-13-01')).toThrow(/local date/i);
+  });
+});
+
+describe('shortDay (DESIGN §7: "Wed 16 Sep")', () => {
+  it.each`
+    date            | expected
+    ${'2026-09-16'} | ${'Wed 16 Sep'}
+    ${'2026-10-04'} | ${'Sun 4 Oct'}
+    ${'2027-01-01'} | ${'Fri 1 Jan'}
+  `('$date reads $expected', ({ date, expected }: { date: string; expected: string }) => {
+    expect(shortDay(date)).toBe(expected);
   });
 });

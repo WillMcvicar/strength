@@ -69,6 +69,7 @@ describe('AC-3 Log a session', () => {
         volumeKg: 1350 + 1200 + 320,
         setsCompleted: 8,
         setsIncomplete: 0,
+        endedAtLastActivity: null,
       },
       // The skills' first logs set their baselines (§3.13, C-7).
       prs: expect.any(Array),
@@ -172,6 +173,64 @@ describe('finishSession (FR-9.8, FR-9.9)', () => {
     expect(await finishSession(db, { sessionId }, ctx)).toEqual({
       ok: false,
       reason: 'not_in_progress',
+    });
+  });
+});
+
+describe('D-45 stale sessions (finishSession, §7.6)', () => {
+  async function oneSetAt(at: string) {
+    const { planId } = await aStartedPlan(db, ctx);
+    const [monday] = await repos.plannedWorkouts.listByPlan(planId);
+    const started = await startSession(db, { plannedWorkoutId: monday!.id }, ctx);
+    if (!started.ok) throw new Error(started.reason);
+    const [squat] = await repos.sessions.exercises(started.sessionId);
+    await completeSet(db, { setLogId: squat!.sets[1]!.id, rpe: 8 }, { ...ctx, now: at });
+    return started.sessionId;
+  }
+
+  it('ends a session finished the next morning at its last set', async () => {
+    const sessionId = await oneSetAt('2026-09-14T17:40:00.000Z');
+    const morning = { ...ctx, today: '2026-09-15', now: '2026-09-15T07:00:00.000Z' };
+    const result = await finishSession(db, { sessionId }, morning);
+    expect(result).toMatchObject({
+      ok: true,
+      summary: { endedAt: '2026-09-14T17:40:00.000Z', endedAtLastActivity: 'set' },
+    });
+    expect(await repos.sessions.get(sessionId)).toMatchObject({
+      status: 'completed',
+      endedAt: '2026-09-14T17:40:00.000Z',
+    });
+  });
+
+  it('ends a session finished within 2 hours of its last set now', async () => {
+    const sessionId = await oneSetAt('2026-09-14T17:40:00.000Z');
+    const result = await finishSession(db, { sessionId }, { ...ctx, now: FINISHED });
+    expect(result).toMatchObject({
+      ok: true,
+      summary: { endedAt: FINISHED, endedAtLastActivity: null },
+    });
+  });
+
+  it('ends at now, with no note, when Finish comes right after the last set', async () => {
+    // The summary's note is for an end time that was moved, not one that happens to match.
+    const sessionId = await oneSetAt(FINISHED);
+    const result = await finishSession(db, { sessionId }, { ...ctx, now: FINISHED });
+    expect(result).toMatchObject({
+      ok: true,
+      summary: { endedAt: FINISHED, endedAtLastActivity: null },
+    });
+  });
+
+  it('ends a session with no set logged at its start', async () => {
+    const { planId } = await aStartedPlan(db, ctx);
+    const [monday] = await repos.plannedWorkouts.listByPlan(planId);
+    const started = await startSession(db, { plannedWorkoutId: monday!.id }, ctx);
+    if (!started.ok) throw new Error(started.reason);
+    const morning = { ...ctx, today: '2026-09-15', now: '2026-09-15T07:00:00.000Z' };
+    const result = await finishSession(db, { sessionId: started.sessionId }, morning);
+    expect(result).toMatchObject({
+      ok: true,
+      summary: { endedAt: ctx.now, endedAtLastActivity: 'start' },
     });
   });
 });

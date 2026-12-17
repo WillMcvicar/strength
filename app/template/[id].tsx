@@ -151,11 +151,8 @@ function CycleWeek({ week, unit }: { week: TemplateCycleWeekView; unit: 'kg' | '
             <ExerciseCard
               key={row.exerciseId}
               name={row.name}
-              sets={row.sets}
-              target={row.target}
-              load={row.load ? { ...row.load, unit } : undefined}
-              rpe={row.rpe}
-              topSet={row.topSet}
+              groups={row.groups}
+              unit={unit}
               inSuperset={row.inSuperset}
             />
           ))}

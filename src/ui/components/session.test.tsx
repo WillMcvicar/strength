@@ -260,10 +260,59 @@ describe('NumberSheet (§6.5)', () => {
     const { props, onDone } = sheet({ value: 1, suffix: 'reps', step: 1, integer: true });
     await render(<NumberSheet {...props} />);
     expect(screen.getByRole('button', { name: 'Decimal point' })).toBeDisabled();
-    await fireEvent.press(screen.getByRole('button', { name: 'Decrease by 1 reps' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Decrease by 1 reps' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Decrease by 1 rep' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Decrease by 1 rep' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(onDone).toHaveBeenCalledWith(0);
+  });
+
+  describe('D-45: the first key replaces the pre-filled value', () => {
+    const press = async (...keys: string[]) => {
+      for (const key of keys) await fireEvent.press(screen.getByRole('button', { name: key }));
+    };
+
+    it('typing 3 over 5 pre-filled reps gives 3, not 53', async () => {
+      const { props, onDone } = sheet({ value: 5, suffix: 'reps', step: 1, integer: true });
+      await render(<NumberSheet {...props} />);
+      expect(screen.getByLabelText('5 reps')).toHaveProp('accessibilityHint', 'Typing replaces it');
+      await press('3', 'Save');
+      expect(onDone).toHaveBeenCalledWith(3);
+    });
+
+    it('typing 100 over a pre-filled 97.5 kg gives 100 kg', async () => {
+      const { props, onDone } = sheet({ value: 97.5 });
+      await render(<NumberSheet {...props} />);
+      await press('1', '0', '0');
+      expect(screen.getByLabelText('100 kg')).not.toHaveProp('accessibilityHint');
+      await press('Save');
+      expect(onDone).toHaveBeenCalledWith(100);
+    });
+
+    it('a decimal point first starts a new value', async () => {
+      const { props, onDone } = sheet({ value: 90 });
+      await render(<NumberSheet {...props} />);
+      await press('Decimal point', '5', 'Save');
+      expect(onDone).toHaveBeenCalledWith(0.5);
+    });
+
+    it('⌫ edits the pre-filled value, and later keys add to it', async () => {
+      const { props, onDone } = sheet({ value: 90 });
+      await render(<NumberSheet {...props} />);
+      await press('Delete', '5', 'Save');
+      expect(onDone).toHaveBeenCalledWith(95);
+    });
+
+    it('± leaves the stepped value selected, so a key still replaces it', async () => {
+      const { props, onDone } = sheet({ value: 90 });
+      await render(<NumberSheet {...props} />);
+      await press('Increase by 2.5 kg');
+      expect(screen.getByLabelText('92.5 kg')).toHaveProp(
+        'accessibilityHint',
+        'Typing replaces it',
+      );
+      await press('8', '0', 'Save');
+      expect(onDone).toHaveBeenCalledWith(80);
+    });
   });
 
   it('can log an assisted (negative) load when asked to', async () => {

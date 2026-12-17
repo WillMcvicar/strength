@@ -168,7 +168,9 @@ describe('useWorkoutDetail (§7.3)', () => {
       context: 'Block 1 · Cycle 1 · Week 1 of 4',
       unit: 'kg',
       // TM 100 × 0.9 = 90; × 0.8 = 72 → 72.5 kg.
-      rows: [{ name: 'Back squat', sets: 5, target: { reps: [5] }, load: { kg: 72.5 } }],
+      rows: [
+        { name: 'Back squat', sets: 5, groups: [{ target: { reps: [5] }, load: { kg: 72.5 } }] },
+      ],
       // 5 × 40 + 4 × 120 = 680 s ≈ 11.3 min → 10.
       durationMin: 10,
       sessionId: null,

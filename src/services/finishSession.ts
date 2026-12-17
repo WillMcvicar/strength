@@ -1,12 +1,14 @@
 // Finish Workout (DESIGN §8.2, FR-9.8, FR-9.9). Unfinished sets are kept as they are, and the
-// session still counts as completed.
-import { sessionTotals, type PersonalRecord } from '@/core';
+// session still counts as completed. Finish 2 hours or more after the last set ends the session at
+// that set (D-45).
+import { lastActivityAt, sessionEndTime, sessionTotals, type PersonalRecord } from '@/core';
 import type { Db } from '@/data/db';
 import { repositories } from '@/data/repositories';
 
 import { exclusive, type ServiceContext, type ServiceResult } from './context';
 import { recordSessionProgression } from './doubleProgression';
 import { recordSessionPrs } from './personalRecords';
+import { reconcileTx } from './reconcile';
 
 export interface SessionSummary {
   name: string;
@@ -17,6 +19,11 @@ export interface SessionSummary {
   setsCompleted: number;
   /** Sets still pending, warm-ups included: "4 sets aren't done" (§7.6). */
   setsIncomplete: number;
+  /**
+   * D-45: set when Finish came 2 hours or more after the last set, so the session ended at that
+   * set ('set') or, with none logged, at its start ('start'); null when it ended now.
+   */
+  endedAtLastActivity: 'set' | 'start' | null;
 }
 
 export type FinishSessionResult = ServiceResult<
@@ -39,9 +46,14 @@ export function finishSession(
     // Step 1: close the session and cache its volume.
     const exercises = await r.sessions.exercises(session.id);
     const totals = sessionTotals(exercises);
+    const lastActivity = lastActivityAt(
+      session.startedAt,
+      exercises.flatMap((e) => e.sets),
+    );
+    const endedAt = sessionEndTime(lastActivity, ctx.now);
     await r.sessions.update(session.id, {
       status: 'completed',
-      endedAt: ctx.now,
+      endedAt,
       totalVolumeKg: totals.volumeKg,
       updatedAt: ctx.now,
     });
@@ -59,20 +71,23 @@ export function finishSession(
 
     // Step 4: each linked exercise moves its workout's track on (§3.12).
     await recordSessionProgression(r, session, exercises, ctx.now);
-    // TODO(Slice 10): step 5, finish with reconcile(ctx.today) once it exists (DESIGN §2.5).
+    // Step 5 (§2.5).
+    await reconcileTx(r, ctx);
 
     return {
       ok: true,
       summary: {
         name: session.name,
         startedAt: session.startedAt,
-        endedAt: ctx.now,
+        endedAt,
         volumeKg: totals.volumeKg,
         setsCompleted: totals.setsCompleted,
         setsIncomplete: exercises.reduce(
           (n, e) => n + e.sets.filter((s) => s.status === 'pending').length,
           0,
         ),
+        endedAtLastActivity:
+          endedAt === ctx.now ? null : lastActivity === session.startedAt ? 'start' : 'set',
       },
       prs,
     };

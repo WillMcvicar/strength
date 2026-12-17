@@ -10,6 +10,7 @@ import { oneRepMaxRepository } from './oneRepMax';
 import { personalRecordRepository } from './personalRecords';
 import { plannedWorkoutRepository } from './plannedWorkouts';
 import { planRepository } from './plans';
+import { scheduleChangeRepository } from './scheduleChanges';
 import { sessionRepository } from './sessions';
 import { settingsRepository } from './settings';
 import { skillRepository } from './skills';
@@ -25,6 +26,7 @@ export function repositories(db: Db) {
     plans: planRepository(o),
     blueprints: blueprintRepository(o),
     plannedWorkouts: plannedWorkoutRepository(o),
+    scheduleChanges: scheduleChangeRepository(o),
     oneRepMax: oneRepMaxRepository(o),
     sessions: sessionRepository(o),
     prs: personalRecordRepository(o),

@@ -286,6 +286,15 @@ describe('planned workout repository (FR-4.2)', () => {
     ]);
   });
 
+  it('D-4: orders two workouts on one day by their place in the cycle, not their id (§3.8)', async () => {
+    // B (sort order 2) was moved onto Monday's A (sort order 1); its id sorts first.
+    await repos.plannedWorkouts.insertMany([
+      { ...planned('w0', '2026-09-14', 1, 1), cycleWorkoutId: 'b', cycleSlotId: 'wed1' },
+    ]);
+    const monday = await repos.plannedWorkouts.listBetween('plan', '2026-09-14', '2026-09-14');
+    expect(monday.map((w) => w.id)).toEqual(['w1', 'w0']);
+  });
+
   it('lists a date range, inclusive at both ends', async () => {
     const found = await repos.plannedWorkouts.listBetween('plan', '2026-09-14', '2026-09-21');
     expect(found.map((w) => w.id)).toEqual(['w1', 'w2']);
