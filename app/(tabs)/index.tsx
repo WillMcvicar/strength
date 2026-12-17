@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { takeLaunchReopen } from '@/features/launch';
 import { useSamplePlan } from '@/features/samplePlan';
+import { useScheduleActions } from '@/features/schedule';
 import {
   useStartWorkout,
   useToday,
@@ -16,26 +17,33 @@ import { BottomBar } from '@/ui/components/BottomBar';
 import { Button } from '@/ui/components/Button';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { ExerciseCard } from '@/ui/components/ExerciseCard';
+import { MenuSheet } from '@/ui/components/MenuSheet';
+import { MissedCard } from '@/ui/components/MissedCard';
 import { PlanRibbon } from '@/ui/components/PlanRibbon';
 import { PrList } from '@/ui/components/PrList';
 import { ProgressMeter } from '@/ui/components/ProgressMeter';
+import { ScheduleSheets, type ScheduleRequest } from '@/ui/components/ScheduleSheets';
 import { StatusChip } from '@/ui/components/StatusChip';
 import { WeekStrip } from '@/ui/components/WeekStrip';
 import { formatDay, formatSetCount, formatTime, formatVolume, spokenDay } from '@/ui/format';
 import { useColors } from '@/ui/theme';
-import { radius, spacing } from '@/ui/tokens';
+import { radius, spacing, touch } from '@/ui/tokens';
 import { useTypography } from '@/ui/typography';
 
 // Today (FR-7, DESIGN §7.2): one main card, chosen by `todayCard` in src/core, under the plan
-// ribbon and progress meter. Banners (reviews, backups), missed workouts and the ⋯ menu arrive
-// with the slices that build them.
+// ribbon and progress meter. Missed workouts get a card above it (FR-7.6, C-14), and today's
+// workout a ⋯ menu to move, skip or push the rest back. Banners (reviews, backups) arrive with
+// the slices that build them.
 
 export default function TodayScreen() {
   const c = useColors();
   const type = useTypography();
   const view = useToday();
   const { start, startAdHoc, starting } = useStartWorkout();
+  const schedule = useScheduleActions();
   const [message, setMessage] = useState<string | null>(null);
+  const [request, setRequest] = useState<ScheduleRequest>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const inProgressId = view.status === 'ready' ? (view.inProgress?.sessionId ?? null) : null;
 
   useEffect(() => {
@@ -67,7 +75,7 @@ export default function TodayScreen() {
     );
   }
 
-  const { card, plan, unit, inProgress } = view;
+  const { card, plan, unit, inProgress, missed, ended } = view;
   // §7.2: an in-progress session comes first. A planned one shows its workout card; an ad-hoc one
   // has only its own card.
   const adHocInProgress = inProgress !== null && card.kind !== 'in_progress';
@@ -84,11 +92,28 @@ export default function TodayScreen() {
           </Text>
         )}
         {inProgress && <InProgressNote session={inProgress} />}
+        <MissedCard
+          missed={missed}
+          canDoNow={!inProgress}
+          busy={schedule.busy}
+          onDoNow={(id) => void open(schedule.doNow(id))}
+          onMove={(id) => setRequest({ kind: 'move', workoutId: id })}
+          onSkip={(id) => setRequest({ kind: 'skip', workoutId: id })}
+          onOpen={(id) => router.push(`/workout/${id}`)}
+        />
         {adHocInProgress ? null : card.kind === 'no_plan' ? (
           <NoPlan />
         ) : (
           <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.line }]}>
-            <MainCard card={card} unit={unit} />
+            {ended && card.kind === 'rest' && missed[0] ? (
+              <EndedCard
+                onPushBack={() =>
+                  setRequest({ kind: 'shift', workoutId: missed[0]!.workoutId, direction: 'back' })
+                }
+              />
+            ) : (
+              <MainCard card={card} unit={unit} onMenu={() => setMenuOpen(true)} />
+            )}
             {plan && <WeekStrip days={plan.week} />}
           </View>
         )}
@@ -116,7 +141,47 @@ export default function TodayScreen() {
           </BottomBar>
         )
       )}
+      {card.kind === 'workout' && (
+        <MenuSheet
+          visible={menuOpen}
+          title={card.name}
+          actions={[
+            {
+              label: 'Move',
+              onPress: () => setRequest({ kind: 'move', workoutId: card.workoutId }),
+            },
+            {
+              label: 'Skip',
+              onPress: () => setRequest({ kind: 'skip', workoutId: card.workoutId }),
+            },
+            {
+              label: 'Push rest back',
+              onPress: () =>
+                setRequest({ kind: 'shift', workoutId: card.workoutId, direction: 'back' }),
+            },
+          ]}
+          onClose={() => setMenuOpen(false)}
+        />
+      )}
+      <ScheduleSheets request={request} onClose={() => setRequest(null)} />
     </SafeAreaView>
+  );
+}
+
+/** FR-4.14, §7.2: the plan's last day has passed with workouts missed. */
+function EndedCard({ onPushBack }: { onPushBack: () => void }) {
+  const c = useColors();
+  const type = useTypography();
+  return (
+    <View style={styles.cardBody}>
+      <Text accessibilityRole="header" style={[type.title, { color: c.ink }]}>
+        Your plan’s last day has passed.
+      </Text>
+      <Text style={[type.body, { color: c.inkMuted }]}>
+        Push the rest back to do the workouts you missed.
+      </Text>
+      <Button label="Push rest back" variant="secondary" onPress={onPushBack} />
+    </View>
   );
 }
 
@@ -150,9 +215,11 @@ function PlanSummary({ plan }: { plan: TodayPlanView }) {
 function MainCard({
   card,
   unit,
+  onMenu,
 }: {
   card: Exclude<TodayCardView, { kind: 'no_plan' }>;
   unit: 'kg' | 'lb';
+  onMenu: () => void;
 }) {
   const c = useColors();
   const type = useTypography();
@@ -194,17 +261,23 @@ function MainCard({
           </Text>
         )}
         {card.kind === 'in_progress' && <StatusChip status="in_progress" />}
+        {card.kind === 'workout' && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`More for ${card.name}`}
+            onPress={onMenu}
+            style={styles.more}
+          >
+            <Text style={[type.title, { color: c.ink }]}>⋯</Text>
+          </Pressable>
+        )}
       </View>
       {card.rows.map((row) => (
         <ExerciseCard
           key={row.exerciseId}
           name={row.name}
-          sets={row.sets}
-          target={row.target}
-          load={row.load ? { ...row.load, unit } : undefined}
-          rpe={row.rpe}
-          topSet={row.topSet}
-          increased={row.increased}
+          groups={row.groups}
+          unit={unit}
           inSuperset={row.inSuperset}
         />
       ))}
@@ -286,4 +359,10 @@ const styles = StyleSheet.create({
   cardBody: { gap: spacing.sm },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   title: { flexGrow: 1, flexShrink: 1 },
+  more: {
+    minWidth: touch.min,
+    minHeight: touch.min,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

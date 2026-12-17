@@ -4,12 +4,15 @@ import { NEW_PROGRESSION } from './doubleProgression';
 import {
   completionError,
   isValidSetRpe,
+  lastActivityAt,
+  loadCarryTargets,
   newSet,
   nextSetId,
   restsAfter,
   prefillSets,
   rpePrompt,
   rpeRequired,
+  sessionEndTime,
   valuesForTracking,
 } from './session';
 import type { CycleSet, SetLog } from './types';
@@ -503,5 +506,106 @@ describe('superset order (§7.6)', () => {
     expect(restsAfter(list, 'b1')).toBe(true);
     expect(restsAfter(list, 'a3')).toBe(false);
     expect(restsAfter(list, 'b2')).toBe(true);
+  });
+});
+
+describe('D-45 load carry (§7.6)', () => {
+  const pending = (id: string, setIndex: number, over: Partial<SetLog> = {}): SetLog => ({
+    id,
+    sessionExerciseId: 'e',
+    setIndex,
+    isWarmup: false,
+    isAmrap: false,
+    isTopSet: false,
+    prescribedRepsMin: 5,
+    prescribedRepsMax: 5,
+    prescribedLoadKg: 61.23,
+    prescribedTimeSec: null,
+    targetRpeMin: 7,
+    targetRpeMax: 8,
+    reps: 5,
+    loadKg: 61.23, // 135 lb
+    timeSec: null,
+    rpe: null,
+    status: 'pending',
+    completedAt: null,
+    ...over,
+  });
+  const fiveByFive = [1, 2, 3, 4, 5].map((i) => pending(`s${i}`, i));
+
+  it('a load typed on set 1 goes to the later sets still showing the same pre-fill', () => {
+    expect(loadCarryTargets(fiveByFive, fiveByFive[0]!, 63.5)).toEqual(['s2', 's3', 's4', 's5']);
+  });
+
+  it('fills later empty sets, as on a first double-progression session', () => {
+    const empty = [1, 2, 3].map((i) => pending(`r${i}`, i, { loadKg: null }));
+    expect(loadCarryTargets(empty, empty[0]!, 31.75)).toEqual(['r2', 'r3']);
+  });
+
+  it('leaves earlier sets, done sets and sets already changed alone', () => {
+    const sets = [
+      pending('s1', 1),
+      pending('s2', 2),
+      pending('s3', 3, { status: 'completed' }),
+      pending('s4', 4, { loadKg: 65 }),
+      pending('s5', 5, { status: 'failed' }),
+      pending('s6', 6),
+    ];
+    expect(loadCarryTargets(sets, sets[1]!, 63.5)).toEqual(['s6']);
+  });
+
+  it('never changes a top set or a warm-up', () => {
+    const sets = [
+      pending('w', 1, { isWarmup: true }),
+      pending('a', 2),
+      pending('t', 3, { isTopSet: true }),
+      pending('b', 4),
+    ];
+    expect(loadCarryTargets(sets, sets[1]!, 63.5)).toEqual(['b']);
+  });
+
+  it('carries nothing from a done set, a warm-up, an unchanged load or a cleared one', () => {
+    const done = [pending('a', 1, { status: 'completed' }), pending('b', 2)];
+    expect(loadCarryTargets(done, done[0]!, 63.5)).toEqual([]);
+    const warm = [pending('w', 1, { isWarmup: true }), pending('w2', 2, { isWarmup: true })];
+    expect(loadCarryTargets(warm, warm[0]!, 20)).toEqual([]);
+    expect(loadCarryTargets(fiveByFive, fiveByFive[0]!, 61.23)).toEqual([]);
+    expect(loadCarryTargets(fiveByFive, fiveByFive[0]!, null)).toEqual([]);
+  });
+
+  it('follows set order, not the order the sets were given in', () => {
+    const shuffled = [pending('c', 3), pending('a', 1), pending('b', 2)];
+    expect(loadCarryTargets(shuffled, shuffled[1]!, 63.5)).toEqual(['b', 'c']);
+  });
+});
+
+describe('D-45 stale sessions (§7.6)', () => {
+  const START = '2026-09-16T20:40:00.000Z';
+  const sets = [
+    { completedAt: '2026-09-16T20:52:00.000Z' },
+    { completedAt: null },
+    { completedAt: '2026-09-16T21:10:00.000Z' },
+    { completedAt: '2026-09-16T21:01:00.000Z' },
+  ];
+
+  it('takes the last completed or failed set as the last activity, else the start', () => {
+    expect(lastActivityAt(START, sets)).toBe('2026-09-16T21:10:00.000Z');
+    expect(lastActivityAt(START, [{ completedAt: null }])).toBe(START);
+    expect(lastActivityAt(START, [])).toBe(START);
+  });
+
+  it('ends a session now when Finish comes within 2 hours of the last set', () => {
+    const now = '2026-09-16T23:09:59.000Z';
+    expect(sessionEndTime('2026-09-16T21:10:00.000Z', now)).toBe(now);
+  });
+
+  it('ends at the last set when Finish comes 2 hours or more later', () => {
+    // Saved at 21:10, finished at 07:00 the next morning: 620 minutes would have been recorded.
+    expect(sessionEndTime('2026-09-16T21:10:00.000Z', '2026-09-17T07:00:00.000Z')).toBe(
+      '2026-09-16T21:10:00.000Z',
+    );
+    expect(sessionEndTime('2026-09-16T21:10:00.000Z', '2026-09-16T23:10:00.000Z')).toBe(
+      '2026-09-16T21:10:00.000Z',
+    );
   });
 });

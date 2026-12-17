@@ -13,6 +13,7 @@ import type { Repositories } from '@/data/repositories';
 
 import type { ServiceContext } from './context';
 import { replaySessionProgression } from './doubleProgression';
+import { reconcileTx } from './reconcile';
 
 const withIds = (rows: readonly NewPr[], ctx: ServiceContext): PersonalRecord[] =>
   rows.map((row) => ({ ...row, id: ctx.newId() }));
@@ -85,7 +86,8 @@ export async function afterSessionChange(
       .map((e) => e.exercise.cycleExerciseId),
     ...removedTracks,
   ]);
-  // TODO(Slice 10): end with reconcile(ctx.today) once it exists (DESIGN §2.5, AC-65).
+  // An edit can change a cycle's figures (§2.5, AC-65).
+  await reconcileTx(r, ctx);
 }
 
 /** When a set completes: now, or the end of a finished session, so replay order holds. */

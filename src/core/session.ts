@@ -249,3 +249,56 @@ export function nextSetId(exercises: readonly OrderExercise[]): string | null {
 export function restsAfter(exercises: readonly OrderExercise[], setId: string): boolean {
   return setOrder(exercises).find((s) => s.id === setId)?.endsRound ?? true;
 }
+
+/**
+ * D-45: the sets a load typed on a set still to do carries to. They are the exercise's later sets
+ * still to do that were empty or held the edited set's previous load, so a 5 × 5 changed on set 1
+ * changes with it, and a first double-progression session is typed once. Top sets, warm-ups and
+ * done sets keep theirs, and a done set or a warm-up carries nothing.
+ */
+export function loadCarryTargets(
+  sets: readonly SetLog[],
+  edited: SetLog,
+  newLoadKg: number | null,
+): string[] {
+  if (edited.status !== 'pending' || edited.isWarmup) return [];
+  if (newLoadKg === null || newLoadKg === edited.loadKg) return [];
+  return sets
+    .filter(
+      (s) =>
+        s.setIndex > edited.setIndex &&
+        s.status === 'pending' &&
+        !s.isWarmup &&
+        !s.isTopSet &&
+        (s.loadKg === null || s.loadKg === edited.loadKg),
+    )
+    .sort((a, b) => a.setIndex - b.setIndex)
+    .map((s) => s.id);
+}
+
+/** D-45: Finish this long after the last logged set ends the session at that set (§7.6). */
+export const STALE_SESSION_SEC = 2 * 60 * 60;
+
+/** The session's last logged moment: its latest completed or failed set, else its start (D-45). */
+export function lastActivityAt(
+  startedAt: string,
+  sets: readonly Pick<SetLog, 'completedAt'>[],
+): string {
+  return sets.reduce<string>(
+    (latest, s) =>
+      s.completedAt !== null && Date.parse(s.completedAt) > Date.parse(latest)
+        ? s.completedAt
+        : latest,
+    startedAt,
+  );
+}
+
+/**
+ * When a finished session ended (FR-9.8, D-45): now, or its last activity when Finish comes 2 hours
+ * or more after it, so a session saved at night and finished next morning isn't a 10-hour workout.
+ */
+export function sessionEndTime(lastActivity: string, now: string): string {
+  return Date.parse(now) - Date.parse(lastActivity) >= STALE_SESSION_SEC * 1000
+    ? lastActivity
+    : now;
+}

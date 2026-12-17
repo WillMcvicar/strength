@@ -11,7 +11,7 @@ import { BottomBar } from '@/ui/components/BottomBar';
 import { Button } from '@/ui/components/Button';
 import { EffortPicker } from '@/ui/components/EffortPicker';
 import { PrList } from '@/ui/components/PrList';
-import { formatSetCount, formatVolume } from '@/ui/format';
+import { formatSetCount, formatTime, formatVolume } from '@/ui/format';
 import { useColors } from '@/ui/theme';
 import { radius, spacing, touch } from '@/ui/tokens';
 import { useTypography } from '@/ui/typography';
@@ -26,7 +26,8 @@ function backToToday() {
 }
 
 export default function SessionSummaryScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `ended`: finishSession's endedAtLastActivity, passed on by the session screen (D-45).
+  const { id, ended } = useLocalSearchParams<{ id: string; ended?: string }>();
   const view = useSession(id);
   const actions = useSessionActions(id);
   const c = useColors();
@@ -65,6 +66,13 @@ export default function SessionSummaryScreen() {
         <Text style={[type.title, { color: c.ink }]}>
           {session.name} · {minutes} min
         </Text>
+        {(ended === 'set' || ended === 'start') && (
+          // D-45: Finish came 2 hours or more after the last set, so the session ended there.
+          <Text style={[type.body, { color: c.inkMuted }]}>
+            Ended at {formatTime(session.endedAt)},{' '}
+            {ended === 'set' ? 'your last set' : 'when it started'}
+          </Text>
+        )}
         <View
           accessible
           accessibilityLabel={`${sets}, ${volume.spoken} lifted`}

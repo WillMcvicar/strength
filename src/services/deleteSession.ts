@@ -8,6 +8,7 @@ import { repositories } from '@/data/repositories';
 import { exclusive, type ServiceContext, type ServiceResult } from './context';
 import { replaySessionProgression } from './doubleProgression';
 import { replaySkillPrs } from './personalRecords';
+import { reconcileTx } from './reconcile';
 
 export type DeleteSessionResult = ServiceResult<'not_found' | 'in_progress'>;
 
@@ -37,7 +38,8 @@ export function deleteSession(
       session,
       exercises.map((e) => e.cycleExerciseId),
     );
-    // TODO(Slice 10): end with reconcile(ctx.today) once it exists (DESIGN §2.5, D-21).
+    // Its workout is open again (§4.4, D-21).
+    await reconcileTx(r, ctx);
     return { ok: true };
   });
 }

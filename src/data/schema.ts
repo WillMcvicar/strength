@@ -21,7 +21,14 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
-import type { Equipment, LoadConvention, LocalDate, MuscleGroup, TrackingType } from '@/core/types';
+import type {
+  Equipment,
+  LoadConvention,
+  LocalDate,
+  MuscleGroup,
+  SchedulePayload,
+  TrackingType,
+} from '@/core/types';
 
 /** §4.1: every local-date column is checked for the YYYY-MM-DD shape. */
 const isLocalDate = (column: string) =>
@@ -598,7 +605,7 @@ export const scheduleChange = sqliteTable(
     }),
     fromWeekIndex: integer('from_week_index'),
     offsetDays: integer('offset_days'),
-    payload: text('payload', { mode: 'json' }).$type<unknown>().notNull(), // JSON, see §4.5
+    payload: text('payload', { mode: 'json' }).$type<SchedulePayload>().notNull(), // JSON, see §4.5
     summary: text('summary').notNull(), // "Pushed back 2 days from Wed 24 Sep"
     createdAt: text('created_at').notNull(),
     undoneAt: text('undone_at'),

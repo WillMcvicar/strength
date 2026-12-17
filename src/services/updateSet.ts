@@ -1,6 +1,7 @@
 // Edit a set's values before or after it is done (DESIGN §7.6, FR-9.3). A done set must stay one
-// that could have been completed.
-import { completionError, isValidSetRpe, type CompletionError } from '@/core';
+// that could have been completed. A load typed on a set still to do carries to the exercise's
+// later sets that were empty or held the same load (D-45).
+import { completionError, isValidSetRpe, loadCarryTargets, type CompletionError } from '@/core';
 import type { Db } from '@/data/db';
 import { repositories } from '@/data/repositories';
 
@@ -26,6 +27,12 @@ export function updateSet(db: Db, input: SetInput, ctx: ServiceContext): Promise
     }
 
     await r.sessions.updateSet(found.set.id, values);
+    if (input.loadKg !== undefined) {
+      const sets = await r.sessions.setsOf(found.set.sessionExerciseId);
+      for (const id of loadCarryTargets(sets, found.set, values.loadKg)) {
+        await r.sessions.updateSet(id, { loadKg: values.loadKg });
+      }
+    }
     await afterSessionChange(r, found.session, [found.exercise.skillId], ctx);
     return { ok: true };
   });

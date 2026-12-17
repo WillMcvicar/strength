@@ -4,6 +4,8 @@ import { useCallback, useState } from 'react';
 
 import {
   estimatedDurationMin,
+  missedWorkouts,
+  programState,
   progress,
   sessionTotals,
   todayCard,
@@ -23,7 +25,7 @@ import { startAdHocSession } from '@/services/startAdHocSession';
 import { startSession, type StartSessionError } from '@/services/startSession';
 
 import { durationMin } from './device';
-import { positionLabel, readWorkoutRows, workoutName } from './plannedWorkout';
+import { positionLabel, readWorkoutRows, workoutName, workoutNames } from './plannedWorkout';
 import { useDb } from './database';
 import { readSessionPrs, type SessionPrsView } from './prs';
 import { serviceContext } from './serviceContext';
@@ -66,6 +68,13 @@ export interface TodayPlanView {
   week: { date: LocalDate; status: StripStatus }[];
 }
 
+/** A missed workout on the missed card (FR-7.6, C-14). */
+export interface MissedWorkoutView {
+  workoutId: string;
+  name: string;
+  date: LocalDate;
+}
+
 /** A session in progress, planned or ad hoc: Today offers "Resume" (§7.2, FR-9.10). */
 export interface InProgressView {
   sessionId: string;
@@ -82,6 +91,10 @@ export type TodayView =
       card: TodayCardView;
       plan: TodayPlanView | null;
       inProgress: InProgressView | null;
+      /** Oldest first; the card's actions act on the first (FR-7.6). */
+      missed: MissedWorkoutView[];
+      /** The plan's last day has passed with missed workouts (FR-4.14, §7.2). */
+      ended: boolean;
     };
 
 /** `today` is injectable for tests; the app reads the device clock. */
@@ -105,14 +118,33 @@ async function readToday(
   const inProgress = session
     ? { sessionId: session.id, name: session.name, startedAt: session.startedAt }
     : null;
-  if (!plan) return { unit: settings.unit, card: { kind: 'no_plan' }, plan: null, inProgress };
+  if (!plan) {
+    return {
+      unit: settings.unit,
+      card: { kind: 'no_plan' },
+      plan: null,
+      inProgress,
+      missed: [],
+      ended: false,
+    };
+  }
 
   const [phases, workouts] = await Promise.all([
     r.blueprints.phasesOfPlan(plan.id),
     r.plannedWorkouts.listByPlan(plan.id),
   ]);
   const inProgressWorkoutId = session?.plannedWorkoutId ?? null;
+  const running = new Set(inProgressWorkoutId ? [inProgressWorkoutId] : []);
   const card = todayCard({ hasPlan: true, workouts, today, inProgressWorkoutId });
+  const missedList = missedWorkouts(workouts, today, plan, running);
+  const names = await workoutNames(r, missedList);
+  const missed = missedList.map((w) => ({
+    workoutId: w.id,
+    name: names.get(w.cycleWorkoutId) ?? 'Workout',
+    date: w.scheduledDate,
+  }));
+  const ended =
+    plan.status === 'active' && programState(workouts, today, running) === 'ended_with_missed';
   const planProgress = progress(phases, workouts, today, plan);
   const position = weekPosition(phases, planProgress.currentWeek);
 
@@ -152,7 +184,7 @@ async function readToday(
     };
   }
 
-  return { unit: settings.unit, card: cardView, plan: planView, inProgress };
+  return { unit: settings.unit, card: cardView, plan: planView, inProgress, missed, ended };
 }
 
 async function completedSession(
@@ -175,7 +207,7 @@ async function completedSession(
   };
 }
 
-const START_MESSAGES: Record<StartSessionError, string> = {
+export const START_MESSAGES: Record<StartSessionError, string> = {
   session_in_progress: 'A workout is already in progress. Resume it first.',
   not_found: 'This workout is no longer in your plan.',
   not_open: 'This workout is already done or skipped.',

@@ -21,11 +21,11 @@ can be checked. Its "Done when" check must pass before the next slice starts.
 | 4 | Shell, design system, Today (read-only) | **Done** |
 | 5 | Start a plan from a template | **Done** |
 | 6 | Log a session | **Done** |
-| ✓ | Checkpoint: gym test (runs alongside 7–9) | Next |
+| ✓ | Checkpoint: gym test (runs alongside 7–9) | In progress: simulated round done, real gym to do |
 | 7 | PRs and history | **Done** |
 | 8 | Double progression | **Done** |
 | 9 | Week and progress | **Done** |
-| 10 | Missed workouts and schedule changes | |
+| 10 | Missed workouts and schedule changes | **Done** |
 | 11 | Cycle Review and Final Review | |
 | 12 | Plan builder | |
 | 13 | Skill Library | |
@@ -150,6 +150,9 @@ Train with the app for 1–2 weeks as soon as Slice 6 is on a phone. Slices 7–
 
 - **Done when:** findings are logged, and DESIGN §6 and §7 are updated through `/spec-change`
   before Slice 10 starts. Screens built after this point follow the updated design.
+- **Findings:** `docs/GYM_TEST.md`. Round 1 was simulated, with three personas on the real
+  screens (`test/app/gymsim/`); its design changes are D-45. Round 2, training with the app on a
+  phone, is still to do, together with the Android notification spike (D-43).
 
 ### Slice 7 — PRs and history
 
@@ -194,6 +197,17 @@ rescheduling, and the `reconcile` service.
   AC-12, AC-15, AC-19, AC-47, AC-48.
 - Earlier than the builder, because a missed session happens on day two. A plan built from scratch
   can wait.
+- **Built:** AC-6, AC-11, AC-12, AC-15, AC-19, AC-47 and AC-48 have tests, from the core rules
+  through the services to the screens. `reconcile` runs at launch, on return to the app and at
+  midnight; its review steps (D-21) come with Slice 11. The details the docs left open are D-46.
+- **Decided while building:**
+  - The schedule history, with Undo, sits on the plan overview until Plan Detail (Slice 12).
+  - When the plan's last day has passed with workouts missed, Today says so and offers Push rest
+    back. Finish plan comes with the Final Review (Slice 11). A plan whose workouts are all done
+    or skipped completes by itself.
+  - The workout-day reminder is built but stays off until Settings adds its switch (Slice 14).
+  - The missed card's buttons act on the oldest missed workout; the others are listed under it
+    and open Workout detail.
 
 ### Slice 11 — Cycle Review and Final Review
 

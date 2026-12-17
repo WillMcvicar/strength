@@ -13,6 +13,8 @@ export interface ButtonProps {
   onPress: () => void;
   variant?: ButtonVariant;
   disabled?: boolean;
+  /** What a screen reader says, when the visible label needs context, e.g. "Add a set to Squat". */
+  accessibilityLabel?: string;
 }
 
 function look(variant: ButtonVariant, c: ColorTokens) {
@@ -28,13 +30,19 @@ function look(variant: ButtonVariant, c: ColorTokens) {
   }
 }
 
-export function Button({ label, onPress, variant = 'primary', disabled = false }: ButtonProps) {
+export function Button({
+  label,
+  onPress,
+  variant = 'primary',
+  disabled = false,
+  accessibilityLabel,
+}: ButtonProps) {
   const { fill, text, border } = look(variant, useColors());
   const type = useTypography();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [

@@ -144,3 +144,28 @@ describe('updateSet (FR-9.3)', () => {
     });
   });
 });
+
+describe('D-45 load carry (updateSet, §7.6)', () => {
+  const squatLoads = async () =>
+    (await repos.sessions.setsOf(exercises[0]!.exercise.id)).map((s) => s.loadKg);
+
+  it('a load typed on squat set 1 goes to sets 2 and 3, not to the warm-up', async () => {
+    expect(await updateSet(db, { setLogId: squatSet(1).id, loadKg: 92.5 }, ctx)).toEqual({
+      ok: true,
+    });
+    expect(await squatLoads()).toEqual([60, 92.5, 92.5, 92.5]);
+  });
+
+  it('a later set already changed keeps its own load', async () => {
+    await updateSet(db, { setLogId: squatSet(3).id, loadKg: 87.5 }, ctx);
+    await updateSet(db, { setLogId: squatSet(1).id, loadKg: 92.5 }, ctx);
+    expect(await squatLoads()).toEqual([60, 92.5, 92.5, 87.5]);
+  });
+
+  it('carries nothing from a done set, or from a reps edit', async () => {
+    await completeSet(db, { setLogId: squatSet(1).id, rpe: 8 }, ctx);
+    await updateSet(db, { setLogId: squatSet(1).id, loadKg: 95 }, ctx);
+    await updateSet(db, { setLogId: squatSet(2).id, reps: 4 }, ctx);
+    expect(await squatLoads()).toEqual([60, 95, 90, 90]);
+  });
+});

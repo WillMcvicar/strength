@@ -179,6 +179,11 @@ function Setup({ setup }: { setup: PlanSetupView }) {
                 onChange={(value) => setOneRms((v) => ({ ...v, [skill.skillId]: value }))}
               />
             ))}
+            {/* FR-3.3b, FR-3.8, D-45: a lifter at home can't test, so say a guess is safe. */}
+            <Text style={[type.body, { color: c.inkMuted }]}>
+              Not sure? A cautious guess is fine. You can change it until you log your first
+              workout, and at each cycle review.
+            </Text>
             {setup.activePlanName !== null && (
               <Notice
                 message={`${setup.activePlanName} is still running. Only one plan can be active at a time.`}

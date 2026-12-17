@@ -42,8 +42,9 @@ export interface PlanProgress {
 }
 
 /**
- * The plan progress meter (FR-8.3). The current week is the week of the first workout dated
- * today or later, or the last week once none is left.
+ * The plan progress meter (FR-8.3). The current week is the week of the latest workout dated today
+ * or earlier, so a rest day after a week's last workout still shows that week, as the calendar week
+ * under it does (D-7, D-45). Before the first workout it is the first workout's week.
  */
 export function progress(
   phases: readonly Phase[],
@@ -68,12 +69,12 @@ export function progressOf(
   workouts: readonly { workout: PlannedWorkout; status: EffectiveStatus }[],
   today: LocalDate,
 ): PlanProgress {
-  const last = phases.reduce((sum, p) => sum + p.lengthWeeks, 0);
-  const next = workouts
+  // In date order, then plan week, so two workouts on one date (FR-4.7) count the later week.
+  const byDate = workouts
     .map((w) => w.workout)
-    .filter((w) => w.scheduledDate >= today)
-    .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate) || a.weekIndex - b.weekIndex)[0];
-  const position = weekPosition(phases, next?.weekIndex ?? last);
+    .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate) || a.weekIndex - b.weekIndex);
+  const current = byDate.filter((w) => w.scheduledDate <= today).at(-1) ?? byDate[0];
+  const position = weekPosition(phases, current?.weekIndex ?? 1);
 
   let completed = 0;
   let missed = 0;
