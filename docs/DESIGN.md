@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Document version** | 0.23 (Double-progression details) |
-| **Date** | 26 September 2026 |
+| **Document version** | 0.24 (Gym-test findings) |
+| **Date** | 17 December 2026 |
 | **Status** | Ready for build (v1.0 scope) |
-| **Implements** | `docs/REQUIREMENTS.md` document version 1.5 (the SRS) |
+| **Implements** | `docs/REQUIREMENTS.md` document version 1.6 (the SRS) |
 | **Location** | `docs/DESIGN.md` |
 
 **Contents:**
@@ -77,6 +77,7 @@ The first design review found 18 gaps or conflicts in SRS 1.0, resolved in SRS 1
 | D-42 | **PRs and History details.** Building Slice 7 found nine gaps in §3.13, §4.4, §7.7, §7.11 and §7.12. (1) There is no separate `editSession`. History's Edit reopens the logging screen in edit mode, and the in-session edits (§8.2) also accept a finished session: each change to one recomputes its volume and replays PRs for the skills it touched. (2) A replay after an edit or delete starts at that session's `started_at`. Records before it stand and seed the bests, because sessions never overlap (FR-9.13), so nothing earlier can change. (3) A set completed or failed while editing a finished session is dated at the session's `ended_at`, so replay order stays within the session. (4) "Strictly greater" allows for floating-point noise: values within 10⁻⁶ are a tie (87.5 × 10 and 100 × 5 both estimate 116.67 kg). (5) Like `reps_at_weight`, `reps_at_added` is hidden when the same set was also the `heaviest_added` PR. (6) A skill is a first log (C-7) in the session holding its oldest PR row; if that row is manual, it is never a first log. History's ★ counts only new PRs, not first logs. (7) A `bodyweight_plus_load` set with no added load scores as +0 kg ("Reps at BW"). (8) An Est. 1RM PR shows one decimal in the display unit (106.7 kg, AC-54). A PR is dated by its session's `local_date` (D-39), and a manual one by `achieved_at`. The PR board's headline is heaviest, else heaviest added load, most reps, then longest time. (9) Live reads pause while their screen is hidden (a tab not in front, or anything under a full-screen modal) and re-read once when it returns, so logging a set doesn't re-run History, the PR board or Today in the background. | DESIGN §2.4, §3.13, §4.4, §7.7, §7.11, §7.12; FR-9.12, FR-10.1–10.3, FR-10.5, C-7 (no SRS change) | PR core, service, live-query and screen tests (§9) |
 | D-43 | **Android rest-timer timing spike deferred.** No Android phone was available when Slice 6 closed, so the §2.6 timing test moves from before logging to a later device test. It must run before the rest-timer item in `docs/RELEASE_CHECKLIST.md` is ticked, and its result goes in `docs/SETUP.md`. The measuring tool is built (More tab, development builds only). Until then the in-app countdown stays authoritative, as §2.6 already requires if notifications fire late. | DESIGN §2.6, §11; `docs/BUILD_PLAN.md` Slice 6 (no SRS change) | release checklist rest-timer item |
 | D-44 | **Double-progression details.** Building Slice 8 found eight gaps in §3.12, §7.2, §7.6 and C-4. (1) Editing a finished session (D-42) replays the double-progression tracks of the exercises the edit touched (including one it removed), just as a delete does (C-4): each track is rebuilt from that cycle exercise's finished sessions in start order. (2) Revert re-fills the sets still to do in the session that were pre-filled at the increased load with the previous working load and last session's reps (D-12's non-increase rule), as if the increase hadn't happened; done sets, top sets and other sets keep theirs. The track remembers the reverted session (`reverted_increase_session_id`), so a replay that earns the same increase again keeps it reverted. If a replay has already taken the increase away, Revert just clears the badge and re-fills from the track. (3) "Last:" (FR-9.5) comes from the most recent finished session of the same cycle exercise, else the skill's most recent session anywhere (the fallback D-39 uses for the load). Equal sets read "3×8 @ 60 kg", uneven reps "12, 11, 10 @ 15 kg", runs at other loads are joined with " · ", timed sets show in seconds, and completion-only items show nothing. (4) The increase check reads each set's own prescribed range and target RPE, which matches the pseudocode when sets are uniform; a set with only a minimum has a fixed target. (5) For the reduce hint, a working set not done counts as missing the bottom of the range, like a failed one. (6) In a deload, double-progression sets pre-fill reps at the bottom of the range, with the source's working load × the load factor. (7) Today shows "↑" after a double-progression load while an increase waits, as the §7.2 sketch does; the reduce hint stays on the session screen. (8) The badge and the reduce hint show only while a session is in progress. | DESIGN §3.12, §7.2, §7.6, §8.2; FR-3.15, FR-9.5, FR-2.15, C-4 (no SRS change) | double-progression core, service and screen tests (§9) |
+| D-45 | **Gym-test findings (simulated).** No phone was free for the gym-test checkpoint (§11), so three personas (a beginner, an intermediate lifter on top sets, and a lifter whose sessions get interrupted) were run through the real screens on an in-memory database (`test/app/gymsim/`, findings in `docs/GYM_TEST.md`). Eight changes follow. (1) `NumberSheet` shows the pre-filled value selected, and the first key replaces it; ± and ⌫ edit it. Typing "3" over a pre-filled 5 had logged 53 reps. (2) A load typed on a set still to do also goes to the exercise's later sets still to do that were empty or held the edited set's previous load. Top sets, warm-ups and done sets keep theirs. A first session on a double-progression lift had needed the same load typed for every set. (3) Session messages ("Enter the weight you used.") show in a fixed alert above the rest bar, announced to screen readers, rather than at the top of a list the lifter has scrolled past. (4) Finish 2 hours or more after the last completed or failed set ends the session at that set's time (at its start if no set was logged), and the summary says "Ended at 21:10, your last set". A session saved at night and finished the next morning had recorded 620 minutes. (5) The current week (§3.7) is the plan week of the latest workout dated today or earlier, so on a rest day Today's header matches the calendar week shown under it (D-7). (6) An exercise whose working sets differ shows a line per group of identical sets on Today, Workout detail and the template preview (§7.2); a top set and its back-off sets had read "4 × 1–3 · 97.5 kg". (7) The estimate flow (§7.5) offers "6+" reps and "Under 7" RPE, which show the §3.5 guidance; the pickers had offered only valid values, so the guidance could never appear. (8) Plan setup's 1RM step says a cautious guess is fine (FR-3.3b); estimating in the first session instead is OQ-4. | DESIGN §1.2, §3.7, §6.5, §7.2, §7.5, §7.6, §7.7; FR-3.3a, FR-3.3b, FR-7.2, FR-8.3, FR-9.3, FR-9.8 (SRS 1.6 adds Open Question 3) | gym-test scenarios (`test/app/gymsim/`); core tests for §3.7 and set groups; service tests for the load carry and the stale end time |
 
 ### 1.2 Open design questions
 
@@ -84,6 +85,7 @@ The first design review found 18 gaps or conflicts in SRS 1.0, resolved in SRS 1
 |---|---|---|---|
 | OQ-1 | Exact exercises in each built-in template (SRS Open Question 1). | Seeding templates before release | Open |
 | OQ-2 | Cloud backup libraries and Google scope verification (SRS Open Question 2). | FR-12.9 (v1.1) | Open |
+| OQ-4 | Estimating a 1RM in the first session of a lift instead of at plan setup, so a beginner at home can start without guessing (SRS Open Question 3, D-45). | Nothing in v1.0 | Open |
 
 ### 1.3 Design clarifications
 
@@ -389,7 +391,8 @@ effectiveStatus(pw, today, plan, hasInProgressSession /* for this workout */):
   return 'upcoming'
 
 progress(plan) = {
-  currentWeek:   weekIndex of the first workout dated today or later (or the last week if none),
+  currentWeek:   weekIndex of the latest workout dated today or earlier
+                 (the first workout's week if none yet; D-45),
   totalWeeks:    sum(phase.lengthWeeks),
   pctSessions:   completed / total planned,
   adherence:     completed / (completed + missed)   // null if denominator is 0
@@ -1189,13 +1192,13 @@ All sizes scale with the OS text size (NFR-7). Layouts must survive 200% text: r
 | `LoadText` | formatted load | handles units, `× 2` for per-side, `+`/`−` for added load, "BW" |
 | `SetRow` | one set in logging | see §7.6 |
 | `RpePicker` | inline 6–10 in 0.5 steps | horizontal row of 9 chips, pre-highlighted target |
-| `NumberSheet` | numeric entry | large keypad plus ± increment buttons; avoids the OS keyboard |
+| `NumberSheet` | numeric entry | large keypad plus ± increment buttons; avoids the OS keyboard. The pre-filled value shows selected, and the first key replaces it (D-45) |
 | `RestTimerBar` | pinned countdown | −15 s / +15 s / Skip |
 | `InfoTip` | ⓘ term explanation | opens `TermSheet` with text from `content/explanations.json` |
 | `TipCard` | one-time tip | dismissible; records the key in `settings.seen_tips` |
 | `Banner` | pending review, backup reminder | colour + icon + action |
 | `WeekStrip` | 7 day cells | used on Today (compact) and Week |
-| `ExerciseCard` | exercise summary in lists | name, sets × reps × load, target RPE on a second line (D-36), superset bracket |
+| `ExerciseCard` | exercise summary in lists | name, then a line per group of identical working sets: sets × reps × load, target RPE on a second line (D-36, D-45); superset bracket |
 | `ConfirmSheet` | confirmations | states consequences plainly: "Remove weeks 11–12? 6 upcoming workouts will be deleted." |
 | `EmptyState` | empty screens | one sentence plus the action that fixes it |
 | `DateStepper` | a plan date | the spoken date, with week and day arrows either way (D-38) |
@@ -1289,6 +1292,8 @@ The Today screen shows one main card, chosen in this order: in-progress session 
 
 **Estimated duration:** 40 s per set plus the rest time after every set except each exercise's last, rounded to the nearest 5 minutes.
 
+**Mixed sets (D-45):** consecutive working sets with the same prescription form a group. An exercise with one group shows as in the sketch. With more, each group gets its own line under the name: "Top 1–3 · 97.5 kg" with "Work up to 1–3 @ RPE 8" under it, then "3 × 5 · 80 kg" with "@ RPE 7–8". Warm-ups aren't listed. Workout detail (§7.3) and the template preview (§7.4) show exercises the same way.
+
 ### 7.3 Week (FR-8.1, FR-8.2, D-7)
 
 ```
@@ -1341,7 +1346,7 @@ A three-step flow with a progress indicator, used after choosing a template, aft
 
 1. **Start date:** a `DateStepper` (D-38), defaulting to the next week-start day, or today if today is the week-start day (FR-2.3). Week and day arrows move it either way; steps before today are disabled. Shows the end date as it changes, and while the default stands, that plan weeks line up with calendar weeks.
 2. **Training days:** one row per slot (e.g. "Week A · Full body A"), each with a `WeekdayPicker`. Generated deload slots aren't listed: they take their source slot's day (D-30). Warns if two workouts share a day, and shows "Tip: leave a day between full-body sessions".
-3. **1RMs:** one row per %-based skill.
+3. **1RMs:** one row per %-based skill. Under the rows: "Not sure? A cautious guess is fine. You can change it until you log your first workout, and at each cycle review." (FR-3.3b, FR-3.8, D-45)
 
 ```
 │ Squat                         ⓘ 1RM │
@@ -1351,7 +1356,7 @@ A three-step flow with a progress indicator, used after choosing a template, aft
 
 - **Start plan** is disabled until all 1RMs are filled; the button explains why ("Add a 1RM for Bench press").
 - If a plan is already active: ConfirmSheet "Starting this plan will end Beginner Hypertrophy. Your history and PRs are kept." If that plan has pending reviews, the sheet offers the same Review now / End without reviewing choice as the End plan sheet (§7.9, D-24).
-- **Estimate it for me** opens a full-screen modal with 4 steps (safety note and warm-up guide → choose a load for 3–5 good reps → log reps with a 1–5 stepper and RPE 7–10 → result "Estimated 1RM: 107.5 kg" with **Use this** / Edit). Out-of-range entries show the §3.5 messages inline.
+- **Estimate it for me** opens a full-screen modal with 4 steps (safety note and warm-up guide → choose a load for 3–5 good reps → log reps (1–5, or "6+") and RPE (7–10, or "Under 7") → result "Estimated 1RM: 107.5 kg" with **Use this** / Edit). "6+" and "Under 7" show the §3.5 messages inline and keep Next disabled (D-45).
 
 ### 7.6 Workout session (FR-9)
 
@@ -1384,7 +1389,7 @@ The most important screen. It is a full-screen modal, with keep-awake on when th
 | Interaction | Result |
 |---|---|
 | Tap ✓ | Marks the set "done as planned" with the pre-filled values. Haptic tap. Starts the rest timer. For main lifts, opens the RPE picker and the set shows "Pick RPE" until one is tapped; the rest timer still starts, and the set only counts as complete once an RPE is chosen. At Finish, sets still waiting for an RPE are listed so they can be fixed. |
-| Tap load or reps | Opens `NumberSheet` with ± increment buttons. Editing is allowed before or after ✓ (FR-9.3). |
+| Tap load or reps | Opens `NumberSheet` with ± increment buttons. Editing is allowed before or after ✓ (FR-9.3). A load typed on a set still to do also goes to the exercise's later sets still to do that were empty or held the same load; top sets, warm-ups and done sets keep theirs (D-45). |
 | Long-press a row | Menu: Mark as warm-up, Mark as failed, Delete set (D-41: no set notes; notes are per exercise). |
 | RPE picker, accessory | Optional; "Skip" chip dismisses it (FR-9.2a). |
 | AMRAP set | Reps cell shows "AMRAP" until edited; ✓ opens the reps sheet first. |
@@ -1400,6 +1405,8 @@ The most important screen. It is a full-screen modal, with keep-awake on when th
 
 **Other details**
 - The header shows elapsed time. "Finish" is always available (FR-9.9). If sets are incomplete, it asks: "4 sets aren't done. Finish anyway?"
+- Finish 2 hours or more after the last completed or failed set ends the session at that set's time (at its start if no set was logged), so a session left open overnight doesn't record a 10-hour workout (D-45).
+- Messages such as "Enter the weight you used." show in a fixed alert above the rest bar and are announced to screen readers (D-45).
 - ✕ opens: Keep going, Save and exit (session stays in progress), **Discard workout** (destructive, confirmed; FR-9.11).
 - At the bottom of the list: **+ Add exercise** (ad-hoc, FR-9.4), session note, and effort rating (1–10 slider) (FR-9.7).
 - **Hints:** "↑ +2.5 kg" badge by the exercise name; "Consider reducing the load" hint when §3.12 says so. Both show only while the session is in progress (D-44).
@@ -1424,6 +1431,8 @@ The most important screen. It is a full-screen modal, with keep-awake on when th
 │ [            Done              ]    │
 └─────────────────────────────────────┘
 ```
+
+If the session ended at its last set because Finish came 2 hours or more later (§7.6, D-45), the summary says so under the title: "Ended at 21:10, your last set".
 
 If this session completed a cycle, **Done** leads straight into the Cycle Review. In the example, the lifter did the last bench set at 82.5 kg × 5 @ RPE 9 instead of the planned 80 kg, which set both PRs (82.5 × (1 + 6/30) = 99). An Est. 1RM shows one decimal in the display unit, so 99.0 reads "99 kg" and AC-54's 106.67 reads "106.7 kg" (D-42). Volume is squat 5 × 5 × 90 (2,250) + bench 4 × 5 × 80 + 1 × 5 × 82.5 (2,012.5) + row 3 × 10 × 60 (1,800) = 6,062.5, shown rounded. Plank sets count as sets but add no volume.
 

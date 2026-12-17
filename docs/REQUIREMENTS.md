@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Document version** | 1.5 (RPE targets on Today) |
-| **Date** | 22 September 2026 |
+| **Document version** | 1.6 (Gym-test open question) |
+| **Date** | 17 December 2026 |
 | **Status** | Approved for the design phase |
 | **Platform** | iOS + Android (React Native, Expo) |
 | **Licence** | MIT (open source) |
@@ -1118,6 +1118,7 @@ Suggested bottom tabs: **Today · Week · Plans · Progress · More** (More hold
 
 1. **Template exercises** *(deferred)*: which exact exercises go in each built-in template? This must be resolved before the templates are seeded, but it doesn't block design or build.
 2. **Cloud backup libraries** *(v1.1 spike)*: which library provides iCloud Drive and Google Drive app-data access in Expo under a permitted licence, and what verification does Google require for the Drive app-data scope? This must be resolved before FR-12.9 work starts, but it doesn't block v1.0.
+3. **1RM estimate in the first session** *(after v1.0)*: a beginner setting up at home can't do the FR-3.3a test set, so they must guess a 1RM for each %-based lift before starting. Could the first session of a lift with no 1RM run the test set instead? Until this is decided, plan setup says a cautious guess is fine and can be changed until the first workout is logged (FR-3.3b) and at each Cycle Review (FR-3.8).
 
 ---
 
@@ -1268,3 +1269,4 @@ See §8 Future Considerations.
 | | | • A deload must follow a training week and can't sit directly before another deload (FR-2.12) |
 | | | • New acceptance criterion AC-70; release plan updated |
 | 1.5 | 22 Sep 2026 | Today shows RPE targets (design decision D-36): FR-7.2 lists each exercise's target RPE, and a top set reads "Work up to … @ RPE …". New acceptance criterion AC-71 (v1.0). |
+| 1.6 | 17 Dec 2026 | Gym-test findings (design decision D-45): Open Question 3 added, on estimating a 1RM in the first session instead of at plan setup (§9). No requirement or acceptance-criterion changes. |
