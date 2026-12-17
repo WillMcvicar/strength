@@ -26,7 +26,7 @@ can be checked. Its "Done when" check must pass before the next slice starts.
 | 8 | Double progression | **Done** |
 | 9 | Week and progress | **Done** |
 | 10 | Missed workouts and schedule changes | **Done** |
-| 11 | Cycle Review and Final Review | |
+| 11 | Cycle Review and Final Review | **Done** |
 | 12 | Plan builder | |
 | 13 | Skill Library | |
 | 14 | Settings and data safety | |
@@ -223,6 +223,24 @@ choice when a review is pending).
 - Ending a plan early sits here rather than in Slice 10 because it has to handle pending reviews.
 - **Done when:** a 2-week cycle finishes, the review opens, and "Increase all" moves cycle 3's loads
   and writes one history row.
+- **Built:** AC-14, AC-14b, AC-14c, AC-16, AC-17, AC-20, AC-24–27, AC-49, AC-50, AC-61–63, AC-65,
+  AC-66 and AC-68 have tests, from the core rules through the services to the screens. The "Done
+  when" check also runs through the real screens in the gym sim (`sam.test.tsx`: cycle 2's last
+  workout, Done, the review, "Increase all", then cycle 3's squat at 140 lb, up from 135).
+- **Decided while building** (to record as D-47):
+  - The Final Review's "N of M sessions" counts the whole program.
+  - Ending a plan, or starting another, is refused while one of its workouts is in progress.
+  - The primary button reads "Increase all" while every item is at its default; once an item is
+    kept or edited it reads "Confirm 1RMs" and confirms what is shown.
+  - The 1RM section and End plan sit on the plan overview until Plan Detail (Slice 12). Editing a
+    running plan's 1RMs before its first workout (FR-3.3b) comes with Plan Detail.
+  - Finish plan, and the session summary's Done after a cycle's last workout, open the oldest
+    pending review (D-6).
+  - Today's banner shows the running plan's reviews only. A finished plan's waiting Final Review
+    shows while no plan runs; once another plan starts it stays pending but hidden.
+  - The End plan sheet says "Workouts from today on will be marked as not done": §7.9 says
+    "after today", but today's open workout becomes not done too (§3.7).
+  - A fixed rule given in one unit only applies in both (C-8).
 
 ---
 

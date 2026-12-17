@@ -30,6 +30,26 @@ SRS §11 (v1.0 Core Loop, v1.1 Periodisation, v1.2 Insight & Polish).
 
 ### Added
 
+- Cycle Reviews and the Final Review (build plan Slice 11, FR-3.1, FR-3.4, FR-3.5, FR-3.7–3.11,
+  FR-3.14, FR-4.15, FR-6.2, AC-14, AC-14b, AC-14c, AC-16, AC-17, AC-20, AC-24–27, AC-49, AC-50,
+  AC-61–63, AC-65, AC-66, AC-68): when a cycle's workouts are all done, skipped or missed, a
+  review suggests each lift's new 1RM, from a top set ("From 100 kg × 3 @ RPE 8") or the
+  phase's rule ("+5 kg rule"), with the new training max. Accept, keep or set each value; a
+  lower one is confirmed first. "Increase all" applies the suggestions from the next cycle.
+- A finished cycle's last workout leads straight into its review. "Later" leaves it waiting, and
+  Today shows a banner until it's done. Reviews are done oldest first, and each one is
+  recalculated when it opens.
+- The Final Review replaces the last cycle's review, and the Program Summary follows it: sessions,
+  adherence, the PRs set during the plan, and each lift's 1RM from start to end. "Start a new
+  plan" pre-fills those 1RMs.
+- End plan, on the plan overview, offers any waiting review first ("Review now" or "End without
+  reviewing"). Workouts from that day on show as not done and don't count against adherence.
+  Starting a new plan while one runs now ends it, after the same choice.
+- The plan overview shows each lift's 1RM and training max, with a note while they're locked
+  for the cycle.
+- Between plans, an exercise's detail offers Update 1RM, with an optional note. A lower value is
+  confirmed first, and the next plan starts from it.
+
 - Missed workouts and schedule changes (build plan Slice 10, FR-4.5–4.7, FR-4.12–4.14, FR-7.6,
   FR-12.5, AC-6, AC-11, AC-12, AC-15, AC-19, AC-47, AC-48): Today shows missed workouts above
   the day's card, oldest first, with Do now and push the rest back, Move this one only, and Skip.
