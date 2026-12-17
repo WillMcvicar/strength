@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Document version** | 0.24 (Gym-test findings) |
+| **Document version** | 0.25 (Missed workouts and schedule changes) |
 | **Date** | 17 December 2026 |
 | **Status** | Ready for build (v1.0 scope) |
 | **Implements** | `docs/REQUIREMENTS.md` document version 1.6 (the SRS) |
@@ -78,6 +78,7 @@ The first design review found 18 gaps or conflicts in SRS 1.0, resolved in SRS 1
 | D-43 | **Android rest-timer timing spike deferred.** No Android phone was available when Slice 6 closed, so the §2.6 timing test moves from before logging to a later device test. It must run before the rest-timer item in `docs/RELEASE_CHECKLIST.md` is ticked, and its result goes in `docs/SETUP.md`. The measuring tool is built (More tab, development builds only). Until then the in-app countdown stays authoritative, as §2.6 already requires if notifications fire late. | DESIGN §2.6, §11; `docs/BUILD_PLAN.md` Slice 6 (no SRS change) | release checklist rest-timer item |
 | D-44 | **Double-progression details.** Building Slice 8 found eight gaps in §3.12, §7.2, §7.6 and C-4. (1) Editing a finished session (D-42) replays the double-progression tracks of the exercises the edit touched (including one it removed), just as a delete does (C-4): each track is rebuilt from that cycle exercise's finished sessions in start order. (2) Revert re-fills the sets still to do in the session that were pre-filled at the increased load with the previous working load and last session's reps (D-12's non-increase rule), as if the increase hadn't happened; done sets, top sets and other sets keep theirs. The track remembers the reverted session (`reverted_increase_session_id`), so a replay that earns the same increase again keeps it reverted. If a replay has already taken the increase away, Revert just clears the badge and re-fills from the track. (3) "Last:" (FR-9.5) comes from the most recent finished session of the same cycle exercise, else the skill's most recent session anywhere (the fallback D-39 uses for the load). Equal sets read "3×8 @ 60 kg", uneven reps "12, 11, 10 @ 15 kg", runs at other loads are joined with " · ", timed sets show in seconds, and completion-only items show nothing. (4) The increase check reads each set's own prescribed range and target RPE, which matches the pseudocode when sets are uniform; a set with only a minimum has a fixed target. (5) For the reduce hint, a working set not done counts as missing the bottom of the range, like a failed one. (6) In a deload, double-progression sets pre-fill reps at the bottom of the range, with the source's working load × the load factor. (7) Today shows "↑" after a double-progression load while an increase waits, as the §7.2 sketch does; the reduce hint stays on the session screen. (8) The badge and the reduce hint show only while a session is in progress. | DESIGN §3.12, §7.2, §7.6, §8.2; FR-3.15, FR-9.5, FR-2.15, C-4 (no SRS change) | double-progression core, service and screen tests (§9) |
 | D-45 | **Gym-test findings (simulated).** No phone was free for the gym-test checkpoint (§11), so three personas (a beginner, an intermediate lifter on top sets, and a lifter whose sessions get interrupted) were run through the real screens on an in-memory database (`test/app/gymsim/`, findings in `docs/GYM_TEST.md`). Eight changes follow. (1) `NumberSheet` shows the pre-filled value selected, and the first key replaces it; ± and ⌫ edit it. Typing "3" over a pre-filled 5 had logged 53 reps. (2) A load typed on a set still to do also goes to the exercise's later sets still to do that were empty or held the edited set's previous load. Top sets, warm-ups and done sets keep theirs. A first session on a double-progression lift had needed the same load typed for every set. (3) Session messages ("Enter the weight you used.") show in a fixed alert above the rest bar, announced to screen readers, rather than at the top of a list the lifter has scrolled past. (4) Finish 2 hours or more after the last completed or failed set ends the session at that set's time (at its start if no set was logged), and the summary says "Ended at 21:10, your last set". A session saved at night and finished the next morning had recorded 620 minutes. (5) The current week (§3.7) is the plan week of the latest workout dated today or earlier, so on a rest day Today's header matches the calendar week shown under it (D-7). (6) An exercise whose working sets differ shows a line per group of identical sets on Today, Workout detail and the template preview (§7.2); a top set and its back-off sets had read "4 × 1–3 · 97.5 kg". (7) The estimate flow (§7.5) offers "6+" reps and "Under 7" RPE, which show the §3.5 guidance; the pickers had offered only valid values, so the guidance could never appear. (8) Plan setup's 1RM step says a cautious guess is fine (FR-3.3b); estimating in the first session instead is OQ-4. | DESIGN §1.2, §3.7, §6.5, §7.2, §7.5, §7.6, §7.7; FR-3.3a, FR-3.3b, FR-7.2, FR-8.3, FR-9.3, FR-9.8 (SRS 1.6 adds Open Question 3) | gym-test scenarios (`test/app/gymsim/`); core tests for §3.7 and set groups; service tests for the load carry and the stale end time |
+| D-46 | **Missed workouts and schedule changes.** Building Slice 10 found nine gaps. (1) A shift, move or skip that would change a workout with a session in progress is rejected: "Finish or discard the workout in progress first." The missed card hides **Do now** while any session is in progress. (2) Skip isn't a schedule change: it isn't in the schedule history and has no Undo (FR-4.13 lists shifts, moves, day changes, pauses, phase length changes and inserted deloads). (3) Services don't schedule notifications, so the app reschedules the workout reminder straight after `reconcile` returns and after each schedule change (§2.5 step 4, §2.6). One fixed identifier means a new reminder replaces the last, and today counts only while the reminder time is still ahead. (4) A plan that completes by itself (§2.5 step 3) sets `ended_at = now` and `ended_on = today`. "Plan ended with open sessions" is derived when Today is read, not stored. (5) Two workouts on one day are listed in §3.8 order (date, plan week, place in the cycle) everywhere, so Today always offers the same one first. Record IDs had broken the tie. (6) The missed card's buttons act on the oldest missed workout; the others are listed under it and open Workout detail. On a missed workout, Workout detail's Start reads **Do now and push the rest back** (§8.4), and Pull forward is offered only on upcoming ones. (7) Copy: the plan-end card adds "Push the rest back to do the workouts you missed." A move onto a busy day is confirmed with **Move anyway**. The shift sheet's button names the change ("Push back 2 days"). Skip asks "Skip Full body A?" with "It won't count as missed, and the rest of the plan stays where it is." (8) Copy uses the typographic apostrophe, so AC-48's "You'll" reads "You’ll" on screen. (9) A stale session with no set logged ends when it started, and the summary says "Ended at 18:02, when it started" (§7.7, D-45). | DESIGN §2.5, §2.6, §3.8, §4.4, §6.6, §7.2, §7.3, §7.7, §7.9; FR-4.5 – FR-4.7, FR-4.12 – FR-4.14, FR-7.6, FR-12.5, C-3, C-14 (no SRS change) | schedule core, service, view-model and screen tests (§9); the gym-test scenarios |
 
 ### 1.2 Open design questions
 
@@ -224,15 +225,15 @@ No analytics, ads or crash-reporting SDKs (NFR-11). Dates use a small in-house `
 Missed status is time-based, so some state changes happen just because a day passes. `reconcile(today)` is a service that runs on app start, on return to the foreground, and at local midnight while open. It:
 1. creates any **pending Cycle Reviews** whose cycle is now fully resolved, and runs `refreshReviews` to recalculate or withdraw pending ones (§3.11, D-21);
 2. creates the **Final Review** when the program has ended, or withdraws a pending one if the program has been reopened (FR-3.9, FR-4.14);
-3. marks the plan `completed` if every workout is completed or skipped; otherwise, if the program has ended, flags "plan ended with open sessions" for the Today screen;
-4. reschedules the workout-day reminder notification.
+3. marks the plan `completed`, with `ended_at = now` and `ended_on = today`, if every workout is completed or skipped. Otherwise, if the program has ended, Today shows "plan ended with open sessions", derived when it is read (D-46);
+4. reschedules the workout-day reminder notification. Services don't schedule notifications, so the app does this straight after the service returns (§2.6, D-46).
 
 It is idempotent: running it twice changes nothing. It also runs at the end of `finishSession`, skip, and any schedule change. For a paused plan, steps 1–3 are skipped (C-2). Ended plans (`completed`, `abandoned`) are skipped entirely.
 
 ### 2.6 Notifications
 
 - **Rest timer (FR-9.6):** when a set is completed and rest timer alerts are on (FR-12.5), schedule a local notification for `now + restSec` and store its ID. Skipping or adjusting the timer cancels and reschedules it. The in-app countdown is computed from the stored end time, so it stays correct after backgrounding. The end time lives in memory, in the session's UI store, and isn't written to the database (D-39): after a crash the timer doesn't reappear, but the scheduled notification still fires.
-- **Workout reminder (FR-12.5):** one scheduled notification for the next workout date at the chosen time, rescheduled by `reconcile` and after any schedule change.
+- **Workout reminder (FR-12.5):** one scheduled notification for the next workout date at the chosen time, rescheduled after `reconcile` and after any schedule change. It has a fixed identifier, so a new one replaces the last. Today counts only while the reminder time is still ahead; a paused or ended plan has none (D-46).
 - Permission is requested the first time it is needed (the first rest timer, or turning on reminders), not at launch.
 - **Android timing risk:** recent Android versions restrict exact alarms, which can delay time-based notifications. Test rest-timer notifications on a real Android phone. This was planned before logging was built, but is deferred to a later device test and must pass before the release checklist's rest-timer item (D-43). If they fire late, keep the in-app countdown authoritative, and request the exact-alarm permission only if it is really needed.
 
@@ -416,12 +417,15 @@ planShift(workouts, anchorId, offsetDays, today): ShiftResult
   return { ok, changes: [{ id, from, to }], newEndDate }
 ```
 
-`isOnOrAfter` orders by `(scheduledDate, weekIndex, cycleWorkout.order)`.
+`isOnOrAfter` orders by `(scheduledDate, weekIndex, cycleWorkout.order)`. Every list of planned workouts uses the same order, so two workouts on one day always come in the same order (D-46).
+
+- **In progress (D-46):** a shift, move or skip that would change a workout with a session in progress is rejected with `session_in_progress`.
 
 - **Undo (FR-4.13):** `schedule_change.payload` stores every `{ id, from, to }`. Undo writes `from` back and sets `undone_at`. Only the most recent change that hasn't been undone can be undone, and only while none of the workouts it affected has been completed or skipped since (C-3). Otherwise the Undo button is hidden and the history row says why.
 - **Missed → "Do now and push the rest back":** `planShift(missed, daysBetween(missed.date, today))`.
 - **Pause/resume (FR-4.10):** pausing sets `plan.paused_on`. Resuming runs `planShift(first open workout dated on or after paused_on, daysBetween(paused_on, today))`, stored as one `pause` change, and clears `paused_on`.
 - **Move one (FR-4.7):** changes one upcoming or missed workout's date. Rejected if before today; warns on the same day as another workout, and the user confirms (D-4, AC-48).
+- **Skip (FR-4.12):** sets `status = 'skipped'` and `skipped_at`. It isn't a schedule change, so it isn't in the history and has no Undo (D-46).
 
 ### 3.9 Deload generation (FR-2.12) and "Deload now" (FR-4.6a)
 
@@ -1055,6 +1059,7 @@ CREATE INDEX idx_pr_session ON personal_record(session_id);
 | "Duplicate workout" deep-copies a workout's exercises and sets. The copy gets its own double-progression state, seeded with the original's working load | `duplicateWorkout` | FR-2.15 |
 | Deloads can only be inserted into draft plans until `activeDeloadInsert` is enabled | `insertDeload` | D-23 |
 | Pending reviews are refreshed or withdrawn after every change that can affect them | `reconcile` → `refreshReviews` | D-21 |
+| A shift, move or skip is rejected if it would change a workout with a session in progress | `shiftSchedule`, `moveWorkout`, `skipWorkout` | D-46 |
 | Ending a plan completes or discards pending reviews, sets `status = 'abandoned'`, `ended_at` and `ended_on`, and creates no Final Review | `endPlan` | D-24 |
 | `session.cycle_group_id` and `phase_cycle_index` are historical labels with no foreign key, so sessions survive plan deletion. They are meaningless once `phase_id` is null, and nothing may join through them after that | repositories | D-27, SRS §4 |
 
@@ -1213,6 +1218,7 @@ All sizes scale with the OS text size (NFR-7). Layouts must survive 200% text: r
 - Confirmations follow through: "Finish workout" produces "Workout finished".
 - Errors say what happened and what to do: "Can't pull forward 2 days: Wednesday's workout would land on Monday, which already has a workout. Try 1 day, or move just this workout."
 - Celebrate briefly: "Well done — Strength cycle 2 complete!" (FR-3.8).
+- On screen, apostrophes are typographic: the SRS's "You'll have 2 workouts on Fri" (AC-48) reads "You’ll have 2 workouts on Fri" (D-46).
 
 ---
 
@@ -1279,14 +1285,14 @@ The Today screen shows one main card, chosen in this order: in-progress session 
 | State | Content | Actions |
 |---|---|---|
 | Workout today | name, phase/cycle/week, exercises with calculated loads, est. duration | **Start workout**; ⋯ menu: Move, Skip, Push rest back, Deload now (v1.1) |
-| Missed (FR-7.6), shown above the main card | "You missed Full body A (Fri 11 Sep)"; lists all missed workouts, oldest first | **Do now and push the rest back** (primary), Move this one only, Skip |
+| Missed (FR-7.6), shown above the main card | "You missed Full body A (Fri 11 Sep)"; lists all missed workouts, oldest first. The actions are for the oldest; the others open Workout detail (D-46) | **Do now and push the rest back** (primary; hidden while a session is in progress), Move this one only, Skip |
 | Rest day (FR-7.4) | "Rest day" plus next workout name and date | View next workout |
 | Completed (FR-7.5) | summary: duration, sets, volume, PR chips | View session |
 | In progress | "Workout in progress, started 18:02" | **Resume** |
 | No session in progress | under the main card, any state | "Log a workout without a plan" (ad hoc, FR-9.13, D-41) |
 | Paused (v1.1) | "Plan paused since Mon 14 Sep" | **Resume plan** |
 | No plan (FR-7.8) | "No plan yet. Pick a ready-made plan or build your own." | **Browse templates**, Build a plan |
-| Plan ended with open sessions (FR-4.14) | "Your plan's last day has passed." | Finish plan, Push rest back, Extend (v1.1) |
+| Plan ended with open sessions (FR-4.14) | "Your plan's last day has passed." / "Push the rest back to do the workouts you missed." | Finish plan, Push rest back, Extend (v1.1) |
 
 **Banners** stack above the card, at most two, in this priority order: pending review, then backup reminder (FR-12.8). The double-progression reduce hint appears in the session screen, not here; an increased double-progression load shows "↑" after it, as in the sketch (D-44).
 
@@ -1316,7 +1322,7 @@ The Today screen shows one main card, chosen in this order: in-progress session 
 - Calendar weeks follow the week-start setting (FR-8.1). The header shows the plan week(s) of the workouts in view, e.g. "Plan weeks 1–2" (AC-51).
 - Swipe or use ‹ › to change weeks; tap the date range to jump back to this week.
 - Days with two workouts (after a single move, D-4) show both rows.
-- Tapping a row opens **Workout detail** (a sheet): exercises and loads, plus Start (if today or missed), Move, Skip, Push rest back / Pull forward.
+- Tapping a row opens **Workout detail** (a sheet): exercises and loads, plus Start (today) or **Do now and push the rest back** (missed, §8.4), Move this one only, Push rest back, Pull forward (upcoming only) and Skip (D-46).
 - **Plan overview grid (FR-8.4):** rows are plan weeks, columns are the plan's workouts in order. Each cell shows a status icon. The left edge shows phase colours. Deload and taper rows are labelled. Tapping a cell opens Workout detail.
 
 ### 7.4 Plans tab (FR-2)
@@ -1432,7 +1438,7 @@ The most important screen. It is a full-screen modal, with keep-awake on when th
 └─────────────────────────────────────┘
 ```
 
-If the session ended at its last set because Finish came 2 hours or more later (§7.6, D-45), the summary says so under the title: "Ended at 21:10, your last set".
+If the session ended at its last set because Finish came 2 hours or more later (§7.6, D-45), the summary says so under the title: "Ended at 21:10, your last set". With no set logged, it ended when it started: "Ended at 18:02, when it started" (D-46).
 
 If this session completed a cycle, **Done** leads straight into the Cycle Review. In the example, the lifter did the last bench set at 82.5 kg × 5 @ RPE 9 instead of the planned 80 kg, which set both PRs (82.5 × (1 + 6/30) = 99). An Est. 1RM shows one decimal in the display unit, so 99.0 reads "99 kg" and AC-54's 106.67 reads "106.7 kg" (D-42). Volume is squat 5 × 5 × 90 (2,250) + bench 4 × 5 × 80 + 1 × 5 × 82.5 (2,012.5) + row 3 × 10 × 60 (1,800) = 6,062.5, shown rounded. Plank sets count as sets but add no volume.
 
@@ -1480,14 +1486,18 @@ Sections, top to bottom:
 3. **1RM & training max:** current values per skill. Read-only with a lock note during a cycle (AC-17): "Locked until the end of this cycle. You'll be able to update it in the Cycle Review."
 4. **Load table** (v1.2): skill × cycle grid; past cycles solid, future cycles italic and labelled "Projected — updates after each Cycle Review".
 5. **Schedule:** Push back / Pull forward, Change training days (v1.1), Change phase length (v1.1), Pause (v1.1), Deload now (v1.1).
-6. **Schedule history:** list of `summary` strings with dates; the latest has **Undo**.
+6. **Schedule history:** list of `summary` strings with dates, newest first; undone ones are marked "Undone". The latest one not undone has **Undo**, or says why it can't be undone (C-3).
 7. Danger zone: End plan, Delete plan (explains that history and PRs are kept), Save as template (v1.1).
 
 **End plan sheet** (FR-4.15): "End Beginner Strength? Workouts after today will be marked as not done. Your history and PRs are kept."
 - If reviews are pending, the sheet offers **Review now**, which opens them in order and then ends the plan, and **End without reviewing**.
 - After ending, the Program Summary opens.
 
-**Shift sheet** (FR-4.5): segmented Push back / Pull forward, a day stepper (1–14), and a live preview: "Wed 16 → Fri 18, Fri 18 → Sun 20, and 11 more. Plan now ends Sun 18 Oct." Validation errors appear in place of the preview and disable **Apply**.
+**Shift sheet** (FR-4.5): segmented Push back / Pull forward, a day stepper (1–14), and a live preview: "Wed 16 → Fri 18, Fri 18 → Sun 20, and 11 more. Plan now ends Sun 18 Oct." Validation errors appear in place of the preview and disable the apply button, which names the change: "Push back 2 days" (D-46).
+
+**Move sheet** (FR-4.7): a date stepper that starts at today for a missed workout and at the next day otherwise, and can't go before today. On a day that already has a workout it warns "You'll have 2 workouts on Fri", and the button reads **Move anyway** (D-4, AC-48).
+
+**Skip** (FR-4.12) asks first: "Skip Full body A? It won't count as missed, and the rest of the plan stays where it is." with **Skip workout**.
 
 **Deload now sheet** (FR-4.6a): start date (default today), length (1 or 2 weeks), and a preview ("Strength cycle 2 week B resumes Wed 30 Sep. Plan ends 7 days later."). When this week already has a logged session, the preview adds: "Wed and Fri from this week will be done after the deload." (AC-52)
 
