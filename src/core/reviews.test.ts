@@ -118,6 +118,35 @@ describe('AC-61 Back-off sets don’t qualify', () => {
   });
 });
 
+describe('AC-72 A rule smaller than one increment', () => {
+  it('suggests one increment more when a percentage rounds back to the current 1RM', () => {
+    // 40 × 1.025 = 41 → 40, no increase; at least one increment: 42.5.
+    const pct = rule({ type: 'percent', value: 0.025, fallbackType: null });
+    expect(suggest(pct, [], 40, 'kg', 2.5)).toEqual({
+      suggestedKg: 42.5,
+      source: 'percent',
+      isFallback: false,
+      sourceSetId: null,
+    });
+  });
+
+  it('does the same for a fallback, and steps in the display unit', () => {
+    // No qualifying set: the +2.5% fallback on 40 kg → 42.5.
+    expect(suggest(rule(), [], 40, 'kg', 2.5)).toMatchObject({
+      suggestedKg: 42.5,
+      isFallback: true,
+    });
+    // 100 kg = 220.46 lb; +1 lb = 221.46 → 220 lb, no increase; one 5 lb step: 225.46 → 225 lb.
+    const fixed = rule({ type: 'fixed', value: 0.5, valueLb: 1, fallbackType: null });
+    expect(suggest(fixed, [], 100, 'lb', 5).suggestedKg).toBeCloseTo(225 * 0.45359237, 9);
+  });
+
+  it('leaves a rule that adds nothing alone', () => {
+    const zero = rule({ type: 'percent', value: 0, fallbackType: null });
+    expect(suggest(zero, [], 40, 'kg', 2.5).suggestedKg).toBe(40);
+  });
+});
+
 describe('suggest: the other rules (FR-3.5, C-8)', () => {
   it('AC-66: fixed rules add +5 kg to squat and +2.5 kg to bench', () => {
     const squat = rule({ type: 'fixed', value: 5, valueLb: 10, fallbackType: null });

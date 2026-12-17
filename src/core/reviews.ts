@@ -102,8 +102,12 @@ function stepped(
     if (stepKg === null) return NO_SUGGESTION;
     raw = currentKg + stepKg;
   }
+  // D-47, AC-72: a rule smaller than one increment would round back to the current 1RM and
+  // never move the lift, so it suggests at least one increment more.
+  const rounded = roundLoadKg(raw, unit, inc);
+  const minimum = raw > currentKg && rounded <= currentKg;
   return {
-    suggestedKg: roundLoadKg(raw, unit, inc),
+    suggestedKg: minimum ? roundLoadKg(currentKg + toKg(inc, unit), unit, inc) : rounded,
     source: type,
     isFallback: false,
     sourceSetId: null,

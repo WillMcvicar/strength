@@ -47,6 +47,8 @@ SRS §11 (v1.0 Core Loop, v1.1 Periodisation, v1.2 Insight & Polish).
   Starting a new plan while one runs now ends it, after the same choice.
 - The plan overview shows each lift's 1RM and training max, with a note while they're locked
   for the cycle.
+- A percentage or fixed rule too small to reach the next weight now suggests one increment more
+  (FR-3.5, AC-72): a 40 kg press on +2.5% suggests 42.5 kg rather than 40.
 - Between plans, an exercise's detail offers Update 1RM, with an optional note. A lower value is
   confirmed first, and the next plan starts from it.
 
