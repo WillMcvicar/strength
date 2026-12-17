@@ -170,9 +170,11 @@ describe('FR-2.2 template detail', () => {
     ]);
     // No 1RM yet, so the %-based rows have no load to show; the plank is tracked by time, so it
     // never has one.
-    expect(monday?.rows.map((r) => r.load)).toEqual([null, null, null, null]);
+    expect(monday?.rows.map((r) => r.groups[0]?.load)).toEqual([null, null, null, null]);
     // The prescription itself is there: 5 x 5 at RPE 7-8 (FR-2.1).
-    expect(monday?.rows[0]).toMatchObject({ target: { reps: [5] }, rpe: { min: 7, max: 8 } });
+    expect(monday?.rows[0]?.groups).toMatchObject([
+      { target: { reps: [5] }, rpe: { min: 7, max: 8 } },
+    ]);
   });
 
   it('returns null for an unknown template', async () => {

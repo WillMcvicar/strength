@@ -31,11 +31,16 @@ const row = (name: string, sets: number) => ({
   exerciseId: `e-${name}`,
   name,
   sets,
-  target: { reps: [5] as const },
-  load: null,
-  rpe: { min: 7, max: 8 },
-  topSet: false,
-  increased: false,
+  groups: [
+    {
+      sets,
+      target: { reps: [5] as const },
+      load: null,
+      rpe: { min: 7, max: 8 },
+      topSet: false,
+      increased: false,
+    },
+  ],
   restSec: 180,
   inSuperset: false,
 });

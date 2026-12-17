@@ -83,8 +83,8 @@ describe('useToday (FR-7)', () => {
         name: 'Full body A',
         rows: [
           // TM 100 × 0.9 = 90; × 0.8 = 72 → 72.5 kg.
-          { name: 'Back squat', sets: 5, target: { reps: [5] }, load: { kg: 72.5 } },
-          { name: 'Plank', sets: 3, target: { seconds: 45 }, load: null },
+          { name: 'Back squat', sets: 5, groups: [{ target: { reps: [5] }, load: { kg: 72.5 } }] },
+          { name: 'Plank', sets: 3, groups: [{ target: { seconds: 45 }, load: null }] },
         ],
       },
       plan: {
@@ -210,14 +210,17 @@ describe('useToday with double progression (FR-7.2, FR-3.15)', () => {
     const { result: before } = await renderHook(() => useToday('2026-09-14'), { wrapper });
     await waitFor(() => expect(before.current.status).toBe('ready'));
     // Never logged: nothing to pre-fill yet (§3.12).
-    expect(before.current).toMatchObject({ card: { rows: [{ load: null }] } });
+    expect(before.current).toMatchObject({ card: { rows: [{ groups: [{ load: null }] }] } });
 
     const top = { reps: 12, loadKg: 15, rpe: 8 };
     await logAndFinish(db, 'dp', '2026-09-14', ctx, { [CURL]: top });
     const { result } = await renderHook(() => useToday('2026-09-18'), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current).toMatchObject({
-      card: { name: 'Full body A', rows: [{ name: 'Dumbbell curl', load: { kg: 16 } }] },
+      card: {
+        name: 'Full body A',
+        rows: [{ name: 'Dumbbell curl', groups: [{ load: { kg: 16 } }] }],
+      },
     });
   });
 });

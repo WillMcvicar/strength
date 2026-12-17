@@ -2,6 +2,8 @@
 // a note.
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
+import { formatTime } from '@/ui/format';
+
 import SessionSummaryScreen from '../../app/session/summary/[id]';
 import type { PrView } from '@/features/prs';
 import { useSession, useSessionActions, type SessionView } from '@/features/session';
@@ -9,13 +11,14 @@ import { useSession, useSessionActions, type SessionView } from '@/features/sess
 const mockReplace = jest.fn();
 const mockBack = jest.fn();
 let mockCanGoBack = true;
+let mockParams: Record<string, string> = { id: 's1' };
 jest.mock('expo-router', () => ({
   router: {
     replace: (href: string) => mockReplace(href),
     back: () => mockBack(),
     canGoBack: () => mockCanGoBack,
   },
-  useLocalSearchParams: () => ({ id: 's1' }),
+  useLocalSearchParams: () => mockParams,
 }));
 jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
@@ -67,6 +70,7 @@ const pr = (id: string, over: Partial<PrView>): PrView => ({
 
 beforeEach(() => {
   mockCanGoBack = true;
+  mockParams = { id: 's1' };
   mockBack.mockClear();
   mockReplace.mockClear();
   details.mockClear();
@@ -81,6 +85,31 @@ describe('Session summary (§7.7)', () => {
     expect(screen.getByText('Full body A · 52 min')).toBeTruthy();
     expect(screen.getByLabelText('16 sets, 6063 kilograms lifted')).toBeTruthy();
     expect(screen.getByText('6,063 kg')).toBeTruthy();
+  });
+
+  it('D-45: says when a session left open ended at its last set', async () => {
+    // finishSession reports it, and the session screen passes it on (§7.7).
+    mockParams = { id: 's1', ended: 'set' };
+    jest.mocked(useSession).mockReturnValue({ status: 'ready', session: finished });
+    await render(<SessionSummaryScreen />);
+    expect(
+      screen.getByText(`Ended at ${formatTime(finished.endedAt!)}, your last set`),
+    ).toBeTruthy();
+  });
+
+  it('D-45: says when a session with no set logged ended at its start', async () => {
+    mockParams = { id: 's1', ended: 'start' };
+    jest.mocked(useSession).mockReturnValue({ status: 'ready', session: finished });
+    await render(<SessionSummaryScreen />);
+    expect(
+      screen.getByText(`Ended at ${formatTime(finished.endedAt!)}, when it started`),
+    ).toBeTruthy();
+  });
+
+  it('D-45: says nothing about the end of a session finished as it ended', async () => {
+    jest.mocked(useSession).mockReturnValue({ status: 'ready', session: finished });
+    await render(<SessionSummaryScreen />);
+    expect(screen.queryByText(/^Ended at/)).toBeNull();
   });
 
   it('saves the effort and the note, then returns to Today (FR-9.7)', async () => {

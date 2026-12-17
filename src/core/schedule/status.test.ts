@@ -149,9 +149,21 @@ describe('progress (FR-8.3)', () => {
     expect(progress(phases, moved, '2026-09-18', plan()).currentWeek).toBe(1);
   });
 
-  it('an empty schedule is 0% with no adherence', () => {
+  it("D-45: on a rest day after a week's last workout, the current week is still that week", () => {
+    // Saturday 19th: week 1's last workout was on the 16th, week 2's first is on the 21st. The
+    // calendar week shown under the header (D-7) is still plan week 1.
+    expect(progress(phases, schedule, '2026-09-19', plan()).currentWeek).toBe(1);
+    expect(progress(phases, schedule, '2026-09-21', plan()).currentWeek).toBe(2);
+  });
+
+  it('D-45: with two workouts on the latest date, the later plan week is current', () => {
+    const moved = [pw('w2', 1, '2026-09-21'), pw('w4', 2, '2026-09-21'), pw('w3', 2, '2026-09-23')];
+    expect(progress(phases, moved, '2026-09-22', plan()).currentWeek).toBe(2);
+  });
+
+  it('an empty schedule is week 1, 0% with no adherence', () => {
     expect(progress(phases, [], '2026-09-10', plan())).toMatchObject({
-      currentWeek: 2,
+      currentWeek: 1,
       total: 0,
       pctSessions: 0,
       adherence: null,

@@ -101,12 +101,8 @@ function Detail({ detail }: { detail: WorkoutDetailView }) {
           <ExerciseCard
             key={row.exerciseId}
             name={row.name}
-            sets={row.sets}
-            target={row.target}
-            load={row.load ? { ...row.load, unit: detail.unit } : undefined}
-            rpe={row.rpe}
-            topSet={row.topSet}
-            increased={row.increased}
+            groups={row.groups}
+            unit={detail.unit}
             inSuperset={row.inSuperset}
           />
         ))}

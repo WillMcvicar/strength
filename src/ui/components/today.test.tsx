@@ -5,10 +5,19 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { flat } from '../../../test/ui/style';
 import { colors, touch } from '../tokens';
 import { Banner } from './Banner';
-import { ExerciseCard } from './ExerciseCard';
+import { ExerciseCard, type ExerciseGroup } from './ExerciseCard';
 import { PlanRibbon } from './PlanRibbon';
 import { ProgressMeter } from './ProgressMeter';
 import { WeekStrip } from './WeekStrip';
+
+/** A card with one group of sets, as most exercises are. */
+const One = ({
+  name,
+  inSuperset,
+  ...group
+}: { name: string; inSuperset?: boolean } & ExerciseGroup) => (
+  <ExerciseCard name={name} unit="kg" inSuperset={inSuperset} groups={[group]} />
+);
 
 describe('ExerciseCard (§6.5, §7.2)', () => {
   it.each([
@@ -26,35 +35,27 @@ describe('ExerciseCard (§6.5, §7.2)', () => {
       'Plank, 3 sets of 45 seconds',
     ],
   ] as const)('%j shows "%s"', async (props, shown, spoken) => {
-    await render(<ExerciseCard {...props} />);
+    await render(<One {...props} />);
     const card = screen.getByLabelText(spoken);
     expect(card).toHaveTextContent(new RegExp(shown));
   });
 
   it('shows just the name for an exercise with no target, e.g. completion only', async () => {
-    await render(<ExerciseCard name="Bike" sets={1} target={null} />);
+    await render(<One name="Bike" sets={1} target={null} />);
     const card = screen.getByLabelText('Bike');
     expect(card).toHaveTextContent('Bike');
     expect(card).not.toHaveTextContent(/×/);
   });
 
   it('adds the load to the text and the spoken summary', async () => {
-    await render(
-      <ExerciseCard name="Squat" sets={5} target={{ reps: [5] }} load={{ kg: 90, unit: 'kg' }} />,
-    );
+    await render(<One name="Squat" sets={5} target={{ reps: [5] }} load={{ kg: 90 }} />);
     const card = screen.getByLabelText('Squat, 5 sets of 5 reps, 90 kilograms');
     expect(card).toHaveTextContent(/90 kg/);
   });
 
   it('marks a load that went up with "↑", and says so (§7.2, FR-3.15)', async () => {
     await render(
-      <ExerciseCard
-        name="Barbell row"
-        sets={3}
-        target={{ reps: [8, 12] }}
-        load={{ kg: 60, unit: 'kg' }}
-        increased
-      />,
+      <One name="Barbell row" sets={3} target={{ reps: [8, 12] }} load={{ kg: 60 }} increased />,
     );
     const card = screen.getByLabelText(
       'Barbell row, 3 sets of 8 to 12 reps, 60 kilograms, up from last time',
@@ -63,7 +64,7 @@ describe('ExerciseCard (§6.5, §7.2)', () => {
   });
 
   it('marks a superset with a bracket and says so', async () => {
-    await render(<ExerciseCard name="Dips" sets={3} target={{ reps: [10] }} inSuperset />);
+    await render(<One name="Dips" sets={3} target={{ reps: [10] }} inSuperset />);
     expect(screen.getByLabelText('Superset: Dips, 3 sets of 10 reps')).toBeTruthy();
   });
 });
@@ -71,12 +72,12 @@ describe('ExerciseCard (§6.5, §7.2)', () => {
 describe('AC-71 Today RPE targets', () => {
   it('shows "@ RPE 7–8" under 5 × 5 and says it aloud', async () => {
     await render(
-      <ExerciseCard
+      <One
         name="Squat"
         sets={5}
         target={{ reps: [5] }}
         rpe={{ min: 7, max: 8 }}
-        load={{ kg: 72.5, unit: 'kg' }}
+        load={{ kg: 72.5 }}
       />,
     );
     const card = screen.getByLabelText('Squat, 5 sets of 5 reps, at RPE 7 to 8, 72.5 kilograms');
@@ -85,22 +86,20 @@ describe('AC-71 Today RPE targets', () => {
   });
 
   it('shows a single RPE without a range', async () => {
-    await render(
-      <ExerciseCard name="Squat" sets={3} target={{ reps: [5] }} rpe={{ min: 8, max: 8 }} />,
-    );
+    await render(<One name="Squat" sets={3} target={{ reps: [5] }} rpe={{ min: 8, max: 8 }} />);
     expect(screen.getByText('@ RPE 8')).toBeTruthy();
     expect(screen.getByLabelText('Squat, 3 sets of 5 reps, at RPE 8')).toBeTruthy();
   });
 
   it('reads a top set as "Work up to 1–3 @ RPE 8"', async () => {
     await render(
-      <ExerciseCard
+      <One
         name="Squat"
         sets={1}
         target={{ reps: [1, 3] }}
         rpe={{ min: 8, max: 8 }}
         topSet
-        load={{ kg: 87.5, unit: 'kg' }}
+        load={{ kg: 87.5 }}
       />,
     );
     expect(screen.getByText('Work up to 1–3 @ RPE 8')).toBeTruthy();
@@ -112,15 +111,52 @@ describe('AC-71 Today RPE targets', () => {
   });
 
   it('shows no RPE when the set has no target', async () => {
-    await render(<ExerciseCard name="Plank" sets={3} target={{ seconds: 45 }} rpe={null} />);
+    await render(<One name="Plank" sets={3} target={{ seconds: 45 }} rpe={null} />);
     expect(screen.queryByText(/RPE/)).toBeNull();
   });
 
   it('shows half-point RPEs as they are', async () => {
-    await render(
-      <ExerciseCard name="Row" sets={3} target={{ reps: [8, 12] }} rpe={{ min: 7.5, max: 9 }} />,
-    );
+    await render(<One name="Row" sets={3} target={{ reps: [8, 12] }} rpe={{ min: 7.5, max: 9 }} />);
     expect(screen.getByText('@ RPE 7.5–9')).toBeTruthy();
+  });
+});
+
+describe('D-45 set groups on Today', () => {
+  it('puts a top set and its back-off sets on their own lines, and reads both', async () => {
+    await render(
+      <ExerciseCard
+        name="Bench press"
+        unit="kg"
+        groups={[
+          {
+            sets: 1,
+            target: { reps: [1, 3] },
+            load: { kg: 97.5 },
+            rpe: { min: 8, max: 8 },
+            topSet: true,
+          },
+          { sets: 3, target: { reps: [5] }, load: { kg: 80 }, rpe: { min: 7, max: 8 } },
+        ]}
+      />,
+    );
+    expect(screen.getByText('Top 1–3')).toBeTruthy();
+    expect(screen.getByText('Work up to 1–3 @ RPE 8')).toBeTruthy();
+    expect(screen.getByText('3 × 5')).toBeTruthy();
+    expect(screen.getByText('@ RPE 7–8')).toBeTruthy();
+    expect(screen.queryByText(/4 ×/)).toBeNull();
+    expect(
+      screen.getByLabelText(
+        'Bench press, top set of 1 to 3 reps, work up to 1 to 3 reps at RPE 8, 97.5 kilograms; ' +
+          'then 3 sets of 5 reps, at RPE 7 to 8, 80 kilograms',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('keeps a lone top set in the one-line form', async () => {
+    await render(
+      <One name="Squat" sets={1} target={{ reps: [1, 3] }} rpe={{ min: 8, max: 8 }} topSet />,
+    );
+    expect(screen.getByText('1 × 1–3')).toBeTruthy();
   });
 });
 

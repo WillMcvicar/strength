@@ -1,6 +1,7 @@
 // Finish Workout (DESIGN §8.2, FR-9.8, FR-9.9). Unfinished sets are kept as they are, and the
-// session still counts as completed.
-import { sessionTotals, type PersonalRecord } from '@/core';
+// session still counts as completed. Finish 2 hours or more after the last set ends the session at
+// that set (D-45).
+import { lastActivityAt, sessionEndTime, sessionTotals, type PersonalRecord } from '@/core';
 import type { Db } from '@/data/db';
 import { repositories } from '@/data/repositories';
 
@@ -17,6 +18,11 @@ export interface SessionSummary {
   setsCompleted: number;
   /** Sets still pending, warm-ups included: "4 sets aren't done" (§7.6). */
   setsIncomplete: number;
+  /**
+   * D-45: set when Finish came 2 hours or more after the last set, so the session ended at that
+   * set ('set') or, with none logged, at its start ('start'); null when it ended now.
+   */
+  endedAtLastActivity: 'set' | 'start' | null;
 }
 
 export type FinishSessionResult = ServiceResult<
@@ -39,9 +45,14 @@ export function finishSession(
     // Step 1: close the session and cache its volume.
     const exercises = await r.sessions.exercises(session.id);
     const totals = sessionTotals(exercises);
+    const lastActivity = lastActivityAt(
+      session.startedAt,
+      exercises.flatMap((e) => e.sets),
+    );
+    const endedAt = sessionEndTime(lastActivity, ctx.now);
     await r.sessions.update(session.id, {
       status: 'completed',
-      endedAt: ctx.now,
+      endedAt,
       totalVolumeKg: totals.volumeKg,
       updatedAt: ctx.now,
     });
@@ -66,13 +77,15 @@ export function finishSession(
       summary: {
         name: session.name,
         startedAt: session.startedAt,
-        endedAt: ctx.now,
+        endedAt,
         volumeKg: totals.volumeKg,
         setsCompleted: totals.setsCompleted,
         setsIncomplete: exercises.reduce(
           (n, e) => n + e.sets.filter((s) => s.status === 'pending').length,
           0,
         ),
+        endedAtLastActivity:
+          endedAt === ctx.now ? null : lastActivity === session.startedAt ? 'start' : 'set',
       },
       prs,
     };

@@ -126,10 +126,8 @@ export interface WorkoutRowsInput {
   lastLoads?: ReadonlyMap<string, number>;
 }
 
-export interface WorkoutRow {
-  exerciseId: string;
-  name: string;
-  /** Working sets; warm-ups aren't counted. */
+/** A run of consecutive working sets with the same prescription (D-45). */
+export interface SetGroup {
   sets: number;
   /** null when the set has neither reps nor a time, e.g. a completion-only item. */
   target: { reps: readonly [number] | readonly [number, number] } | { seconds: number } | null;
@@ -139,89 +137,125 @@ export interface WorkoutRow {
    * sets prescribed as bodyweight, which show as "BW".
    */
   load: { kg: number | null; perSide: boolean; added: boolean } | null;
-  /** The first working set's target RPE; a lone bound is used as both ends (D-36, AC-71). */
+  /** The target RPE; a lone bound is used as both ends (D-36, AC-71). */
   rpe: { min: number; max: number } | null;
   /** A top set's RPE is its prescription and its load a pre-fill (D-19). */
   topSet: boolean;
   /** "60 kg ↑": a double-progression increase waits to be lifted (§7.2, FR-3.15). */
   increased: boolean;
+}
+
+export interface WorkoutRow {
+  exerciseId: string;
+  name: string;
+  /** Working sets; warm-ups aren't counted. */
+  sets: number;
+  /** One group when the working sets are uniform, one per run when they differ, none without any. */
+  groups: SetGroup[];
   restSec: number;
   inSuperset: boolean;
 }
 
 /**
- * Today's exercise list (FR-7.2): working sets × target × calculated load. The target and load
- * come from the first working set; loads follow §3.3 with the cycle's 1RM (C-9), and double
- * progression reads the workout's track (§3.12).
+ * Today's exercise list (FR-7.2): working sets × target × calculated load, a line per run of
+ * identical sets (D-45). Loads follow §3.3 with the cycle's 1RM (C-9), and double progression reads
+ * the workout's track (§3.12).
  */
 export function workoutRows(input: WorkoutRowsInput): WorkoutRow[] {
   return input.exercises.map(({ exercise, sets }) => {
     const skill = input.skills.get(exercise.skillId);
     const working = sets.filter((s) => !s.isWarmup);
-    const first = working[0];
-
     const track = input.dpStates?.get(progressionKey(exercise)) ?? null;
-    let load: WorkoutRow['load'] = null;
-    if (skill && first && LOADED.has(skill.trackingType)) {
-      const planSkill = input.planSkills.get(exercise.skillId);
-      const oneRm = oneRmForCycle(
-        input.oneRmRows.get(exercise.skillId) ?? [],
-        planSkill?.startingOneRmKg ?? null,
-        input.firstWeekOfCycle,
-      );
-      const needsTm = first.loadType === 'percent_tm' || first.loadType === 'top_set';
-      const kg =
-        needsTm && oneRm === null
-          ? null
-          : prescribedLoadKg(first, {
-              tmKg:
-                oneRm === null ? 0 : tmKg(oneRm, planSkill?.tmPercent ?? input.defaultTmPercent),
-              unit: input.unit,
-              increment: incrementFor(skill, input.increments, input.unit),
-              phase: input.phase,
-              dpState: track,
-              lastLoadKg: input.lastLoads?.get(exercise.skillId) ?? null,
-            });
-      if (kg !== null || first.loadType === 'bodyweight') {
-        load = {
-          kg,
-          perSide: skill.loadConvention === 'per_side',
-          added: skill.trackingType === 'bodyweight_plus_load',
-        };
+    const planSkill = input.planSkills.get(exercise.skillId);
+    const oneRm = oneRmForCycle(
+      input.oneRmRows.get(exercise.skillId) ?? [],
+      planSkill?.startingOneRmKg ?? null,
+      input.firstWeekOfCycle,
+    );
+
+    const group = (first: CycleSet, count: number): SetGroup => {
+      let load: SetGroup['load'] = null;
+      if (skill && LOADED.has(skill.trackingType)) {
+        const needsTm = first.loadType === 'percent_tm' || first.loadType === 'top_set';
+        const kg =
+          needsTm && oneRm === null
+            ? null
+            : prescribedLoadKg(first, {
+                tmKg:
+                  oneRm === null ? 0 : tmKg(oneRm, planSkill?.tmPercent ?? input.defaultTmPercent),
+                unit: input.unit,
+                increment: incrementFor(skill, input.increments, input.unit),
+                phase: input.phase,
+                dpState: track,
+                lastLoadKg: input.lastLoads?.get(exercise.skillId) ?? null,
+              });
+        if (kg !== null || first.loadType === 'bodyweight') {
+          load = {
+            kg,
+            perSide: skill.loadConvention === 'per_side',
+            added: skill.trackingType === 'bodyweight_plus_load',
+          };
+        }
       }
+
+      const target: SetGroup['target'] =
+        first.targetTimeSec != null
+          ? { seconds: first.targetTimeSec }
+          : first.repsMin != null && first.repsMax != null && first.repsMax !== first.repsMin
+            ? { reps: [first.repsMin, first.repsMax] }
+            : first.repsMin != null
+              ? { reps: [first.repsMin] }
+              : null;
+      const rpeMin = first.targetRpeMin ?? first.targetRpeMax;
+      const rpeMax = first.targetRpeMax ?? first.targetRpeMin;
+
+      return {
+        sets: count,
+        target,
+        load,
+        rpe: rpeMin !== null && rpeMax !== null ? { min: rpeMin, max: rpeMax } : null,
+        topSet: first.loadType === 'top_set',
+        // Paused in deloads, so a deload copy never shows one (FR-3.15).
+        increased:
+          load !== null &&
+          input.phase.type === 'training' &&
+          first.loadType === 'double_progression' &&
+          track !== null &&
+          increaseKg(track) !== null,
+      };
+    };
+
+    const runs: { first: CycleSet; count: number }[] = [];
+    for (const set of working) {
+      const last = runs.at(-1);
+      if (last && samePrescription(last.first, set)) last.count += 1;
+      else runs.push({ first: set, count: 1 });
     }
-
-    const target: WorkoutRow['target'] =
-      first?.targetTimeSec != null
-        ? { seconds: first.targetTimeSec }
-        : first?.repsMin != null && first.repsMax != null && first.repsMax !== first.repsMin
-          ? { reps: [first.repsMin, first.repsMax] }
-          : first?.repsMin != null
-            ? { reps: [first.repsMin] }
-            : null;
-
-    const rpeMin = first?.targetRpeMin ?? first?.targetRpeMax ?? null;
-    const rpeMax = first?.targetRpeMax ?? first?.targetRpeMin ?? null;
 
     return {
       exerciseId: exercise.id,
       name: skill?.name ?? 'Unknown exercise',
       sets: working.length,
-      target,
-      load,
-      rpe: rpeMin !== null && rpeMax !== null ? { min: rpeMin, max: rpeMax } : null,
-      topSet: first?.loadType === 'top_set',
-      // Paused in deloads, so a deload copy never shows one (FR-3.15).
-      increased:
-        load !== null &&
-        input.phase.type === 'training' &&
-        first?.loadType === 'double_progression' &&
-        track !== null &&
-        increaseKg(track) !== null,
+      groups: runs.map((r) => group(r.first, r.count)),
       restSec: exercise.restSec ?? input.defaultRestSec,
       inSuperset: exercise.supersetGroup !== null,
     };
   });
+}
+
+/** Two working sets read the same on Today when everything that is shown about them matches. */
+function samePrescription(a: CycleSet, b: CycleSet): boolean {
+  return (
+    a.loadType === b.loadType &&
+    a.loadPercent === b.loadPercent &&
+    a.fixedLoadKg === b.fixedLoadKg &&
+    a.repsMin === b.repsMin &&
+    a.repsMax === b.repsMax &&
+    a.isAmrap === b.isAmrap &&
+    a.targetTimeSec === b.targetTimeSec &&
+    a.targetRpeMin === b.targetRpeMin &&
+    a.targetRpeMax === b.targetRpeMax
+  );
 }
 
 export type StripStatus = EffectiveStatus | 'rest';

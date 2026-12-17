@@ -17,8 +17,26 @@ import { NumberField } from './NumberField';
 /** At most 2 dp, so an lb user sees "259.04", not "259.0392…" (FR-3.6). */
 const trim = (value: number) => Number(value.toFixed(2));
 
-const REPS = [1, 2, 3, 4, 5];
-const RPES = [7, 7.5, 8, 8.5, 9, 9.5, 10];
+interface Option {
+  value: number;
+  label: string;
+  /** What a screen reader says, when it differs from the label. */
+  spoken?: string;
+}
+
+const plain = (value: number): Option => ({ value, label: String(value) });
+
+// D-45: the pickers also offer the answers the §3.5 bounds reject, so a set that went too well
+// gets the guidance ("use a heavier load") instead of a forced, wrong answer. 6 and 6.5 stand
+// for "6 or more" and "under 7"; core rejects both.
+const REPS: readonly Option[] = [
+  ...[1, 2, 3, 4, 5].map(plain),
+  { value: 6, label: '6+', spoken: '6 or more' },
+];
+const RPES: readonly Option[] = [
+  { value: 6.5, label: 'Under 7' },
+  ...[7, 7.5, 8, 8.5, 9, 9.5, 10].map(plain),
+];
 
 export interface EstimateSheetProps {
   visible: boolean;
@@ -116,20 +134,8 @@ export function EstimateSheet({
               <Text style={[type.body, { color: c.ink }]}>
                 Do the set, then tell us how it went.
               </Text>
-              <Choice
-                label="Reps you completed"
-                options={REPS}
-                value={reps}
-                onChange={setReps}
-                suffix=""
-              />
-              <Choice
-                label="How hard it felt (RPE)"
-                options={RPES}
-                value={rpe}
-                onChange={setRpe}
-                suffix=""
-              />
+              <Choice label="Reps you completed" options={REPS} value={reps} onChange={setReps} />
+              <Choice label="How hard it felt (RPE)" options={RPES} value={rpe} onChange={setRpe} />
               {estimate.message !== null && (
                 <Text accessibilityRole="alert" style={[type.body, { color: c.plateRedText }]}>
                   {estimate.message}
@@ -192,13 +198,11 @@ function Choice({
   options,
   value,
   onChange,
-  suffix,
 }: {
   label: string;
-  options: readonly number[];
+  options: readonly Option[];
   value: number | null;
   onChange: (value: number) => void;
-  suffix: string;
 }) {
   const c = useColors();
   const type = useTypography();
@@ -207,14 +211,14 @@ function Choice({
       <Text style={[type.label, { color: c.ink }]}>{label}</Text>
       <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.row}>
         {options.map((option) => {
-          const selected = option === value;
+          const selected = option.value === value;
           return (
             <Pressable
-              key={option}
+              key={option.value}
               accessibilityRole="radio"
               accessibilityState={{ selected, checked: selected }}
-              accessibilityLabel={`${option}${suffix}`}
-              onPress={() => onChange(option)}
+              accessibilityLabel={option.spoken ?? option.label}
+              onPress={() => onChange(option.value)}
               style={[
                 styles.choice,
                 {
@@ -223,7 +227,9 @@ function Choice({
                 },
               ]}
             >
-              <Text style={[type.label, { color: selected ? c.onPlate : c.ink }]}>{option}</Text>
+              <Text style={[type.label, { color: selected ? c.onPlate : c.ink }]}>
+                {option.label}
+              </Text>
             </Pressable>
           );
         })}

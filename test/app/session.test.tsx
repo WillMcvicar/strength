@@ -2,7 +2,7 @@
 // services, rest timer and device effects mocked.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
-import { BackHandler } from 'react-native';
+import { AccessibilityInfo, BackHandler } from 'react-native';
 
 import SessionScreen from '../../app/session/[id]';
 import { startRest, stopRest, useRestTimerStore } from '@/features/restTimer';
@@ -86,6 +86,7 @@ const actions = {
       volumeKg: 0,
       setsCompleted: 0,
       setsIncomplete: 0,
+      endedAtLastActivity: null,
     },
   })),
 } as unknown as jest.Mocked<SessionActions>;
@@ -457,11 +458,35 @@ describe('the session screen (§7.6)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter the weight you used.');
   });
 
+  it('D-45: shows a message outside the scrolling list and announces it', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    actions.completeSet.mockResolvedValueOnce({ ok: false, message: 'Enter the weight you used.' });
+    show(session({ exercises: [row] }));
+    await render(<SessionScreen />);
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Mark barbell row set 1 done' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveProp('accessibilityLiveRegion', 'assertive');
+    // Not inside the list, which a lifter at the third exercise has scrolled past the top of.
+    type Node = { type: unknown; parent: Node | null };
+    const ancestors = (el: Node) => {
+      const out: Node[] = [];
+      for (let p = el.parent; p; p = p.parent) out.push(p);
+      return out;
+    };
+    const list = ancestors(screen.getByRole('button', { name: '+ Add exercise' })).find(
+      (n) => n.type === 'RCTScrollView',
+    );
+    expect(list).toBeDefined();
+    expect(ancestors(alert)).not.toContain(list);
+    expect(announce).toHaveBeenCalledWith('Enter the weight you used.');
+  });
+
   it('adds a set, and swaps or adds an exercise from the Skill picker (FR-9.4)', async () => {
     show(session());
     await render(<SessionScreen />);
 
-    await fireEvent.press(screen.getAllByRole('button', { name: '+ Add set' })[0]!);
+    // D-41(3): the button names its exercise, so two "+ Add set"s don't read the same.
+    await fireEvent.press(screen.getByRole('button', { name: 'Add a set to Back squat' }));
     expect(actions.addSet).toHaveBeenCalledWith('squat');
 
     await fireEvent.press(screen.getByRole('button', { name: 'More for Back squat' }));
@@ -472,6 +497,15 @@ describe('the session screen (§7.6)', () => {
     await fireEvent.press(screen.getByRole('button', { name: '+ Add exercise' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Front squat' }));
     expect(actions.addExercise).toHaveBeenCalledWith('skill_front_squat');
+  });
+
+  it('DESIGN §7.6: "View history" in the exercise menu opens the skill', async () => {
+    show(session());
+    await render(<SessionScreen />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'More for Back squat' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'View history' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/skill/skill_squat');
   });
 
   it('saves an exercise note and the session effort (FR-9.7)', async () => {
@@ -512,6 +546,23 @@ describe('finishing and leaving (FR-9.8, FR-9.9, FR-9.11)', () => {
     await render(<SessionScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Finish workout' }));
     await waitFor(() => expect(actions.finish).toHaveBeenCalled());
+  });
+
+  it('D-45: tells the summary when the session ended at its last set', async () => {
+    const summary = (await actions.finish()) as Extract<
+      Awaited<ReturnType<SessionActions['finish']>>,
+      { ok: true }
+    >;
+    actions.finish.mockResolvedValueOnce({
+      ...summary,
+      summary: { ...summary.summary, endedAtLastActivity: 'set' },
+    });
+    show(session({ setsIncomplete: 0 }));
+    await render(<SessionScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Finish workout' }));
+    await waitFor(() =>
+      expect(mockRouter.replace).toHaveBeenCalledWith('/session/summary/s1?ended=set'),
+    );
   });
 
   it('lists sets still waiting for an RPE before finishing', async () => {

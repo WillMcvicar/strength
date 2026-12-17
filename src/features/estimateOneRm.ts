@@ -36,19 +36,20 @@ export function useEstimate(
   increment: number,
 ): EstimateState {
   return useMemo(() => {
-    if (input.loadKg === undefined || input.reps === undefined || input.rpe === undefined) {
-      return { oneRmKg: null, message: null };
-    }
+    if (input.loadKg === undefined) return { oneRmKg: null, message: null };
+    // An answer not given yet stands in as a valid one, so "6+" reps shows its guidance at once
+    // rather than after an RPE is picked too (D-45).
     const result = validateEstimateSet({
       loadKg: input.loadKg,
-      reps: input.reps,
-      rpe: input.rpe,
+      reps: input.reps ?? 1,
+      rpe: input.rpe ?? 10,
       unit,
       increment,
     });
-    return result.ok
-      ? { oneRmKg: result.oneRmKg, message: null }
-      : { oneRmKg: null, message: ESTIMATE_MESSAGES[result.reason] };
+    if (!result.ok) return { oneRmKg: null, message: ESTIMATE_MESSAGES[result.reason] };
+    if (input.reps === undefined || input.rpe === undefined)
+      return { oneRmKg: null, message: null };
+    return { oneRmKg: result.oneRmKg, message: null };
   }, [input.loadKg, input.reps, input.rpe, unit, increment]);
 }
 
