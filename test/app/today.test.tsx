@@ -1,9 +1,15 @@
-// The Today screen (FR-7.1–7.5, FR-7.7, FR-7.8, DESIGN §7.2), rendered from view-model states.
+// The Today screen (FR-7.1–7.8, FR-4.14, DESIGN §7.2, C-14), rendered from view-model states.
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import TodayScreen from '../../app/(tabs)/index';
 import { takeLaunchReopen } from '@/features/launch';
 import { useSamplePlan } from '@/features/samplePlan';
+import {
+  useScheduleActions,
+  useScheduleScope,
+  type ScheduleActions,
+  type ScheduleScopeView,
+} from '@/features/schedule';
 import { useStartWorkout, useToday, type TodayPlanView, type TodayView } from '@/features/today';
 
 const mockPush = jest.fn();
@@ -12,6 +18,11 @@ jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
   return { SafeAreaView: View };
 });
+jest.mock('@/features/schedule', () => ({
+  ...jest.requireActual('@/features/schedule'),
+  useScheduleActions: jest.fn(),
+  useScheduleScope: jest.fn(),
+}));
 jest.mock('@/features/today', () => ({ useToday: jest.fn(), useStartWorkout: jest.fn() }));
 jest.mock('@/features/samplePlan', () => ({ useSamplePlan: jest.fn() }));
 jest.mock('@/features/launch', () => ({ takeLaunchReopen: jest.fn(() => false) }));
@@ -22,6 +33,41 @@ const startAdHoc = jest.fn();
 jest.mocked(useStartWorkout).mockReturnValue({ start, startAdHoc, starting: false });
 jest.mocked(useSamplePlan).mockReturnValue({ load, loading: false });
 const show = (view: TodayView) => jest.mocked(useToday).mockReturnValue(view);
+const schedule: jest.Mocked<ScheduleActions> = {
+  doNow: jest.fn(),
+  shift: jest.fn().mockResolvedValue({ ok: true }),
+  move: jest.fn().mockResolvedValue({ ok: true }),
+  skip: jest.fn().mockResolvedValue({ ok: true }),
+  undo: jest.fn().mockResolvedValue({ ok: true }),
+  busy: false,
+};
+jest.mocked(useScheduleActions).mockReturnValue(schedule);
+/** The sheets' read: today's workout on Wednesday 16 September, and nothing else. */
+const scope: ScheduleScopeView = {
+  today: '2026-09-16',
+  workoutId: 'pw1',
+  name: 'Full body A',
+  date: '2026-09-16',
+  workouts: [
+    {
+      id: 'pw1',
+      planId: 'plan',
+      phaseId: 'p',
+      cycleGroupId: 'p',
+      cycleWorkoutId: 'A',
+      cycleSlotId: null,
+      phaseCycleIndex: 1,
+      weekIndex: 1,
+      scheduledDate: '2026-09-16',
+      status: 'upcoming',
+      sessionId: null,
+      skippedAt: null,
+    },
+  ],
+  names: new Map([['A', 'Full body A']]),
+  sortOrder: new Map(),
+};
+jest.mocked(useScheduleScope).mockReturnValue({ status: 'ready', scope });
 
 const plan: TodayPlanView = {
   header: 'Block 2 · Cycle 4 · Week 9 of 13',
@@ -48,6 +94,8 @@ const workout: Extract<TodayView, { status: 'ready' }> = {
   unit: 'kg',
   plan,
   inProgress: null,
+  missed: [],
+  ended: false,
   card: {
     kind: 'workout',
     workoutId: 'pw1',
@@ -169,7 +217,15 @@ describe('Today screen (§7.2)', () => {
 
   it('logs a workout without a plan (FR-9.13)', async () => {
     startAdHoc.mockResolvedValue({ ok: true, sessionId: 's3' });
-    show({ status: 'ready', unit: 'kg', plan: null, card: { kind: 'no_plan' }, inProgress: null });
+    show({
+      status: 'ready',
+      unit: 'kg',
+      plan: null,
+      card: { kind: 'no_plan' },
+      inProgress: null,
+      missed: [],
+      ended: false,
+    });
     await render(<TodayScreen />);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Log a workout without a plan' }));
@@ -239,7 +295,15 @@ describe('Today screen (§7.2)', () => {
   });
 
   it('shows the no-plan empty state with both actions (FR-7.8)', async () => {
-    show({ status: 'ready', unit: 'kg', plan: null, card: { kind: 'no_plan' }, inProgress: null });
+    show({
+      status: 'ready',
+      unit: 'kg',
+      plan: null,
+      card: { kind: 'no_plan' },
+      inProgress: null,
+      missed: [],
+      ended: false,
+    });
     await render(<TodayScreen />);
 
     expect(screen.getByText('No plan yet. Pick a ready-made plan or build your own.')).toBeTruthy();
@@ -249,7 +313,15 @@ describe('Today screen (§7.2)', () => {
   });
 
   it('offers the sample plan in development builds only', async () => {
-    show({ status: 'ready', unit: 'kg', plan: null, card: { kind: 'no_plan' }, inProgress: null });
+    show({
+      status: 'ready',
+      unit: 'kg',
+      plan: null,
+      card: { kind: 'no_plan' },
+      inProgress: null,
+      missed: [],
+      ended: false,
+    });
     await render(<TodayScreen />);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Load sample plan (dev)' }));
@@ -287,5 +359,107 @@ describe('§7.1 launch rule 4', () => {
     });
     await render(<TodayScreen />);
     expect(mockPush).not.toHaveBeenCalled();
+  });
+});
+
+describe('AC-6 Missed workout', () => {
+  it('shows yesterday’s workout as missed, above today’s, with the three options (FR-7.6, C-14)', async () => {
+    schedule.doNow.mockResolvedValue({ ok: true, sessionId: 's5' });
+    show({
+      ...workout,
+      missed: [{ workoutId: 'pw0', name: 'Full body B', date: '2026-09-15' }],
+    });
+    await render(<TodayScreen />);
+
+    const missed = screen.getByRole('header', {
+      name: 'You missed Full body B, Tuesday 15 September',
+    });
+    expect(missed).toHaveTextContent('You missed Full body B (Tue 15 Sep)');
+    expect(screen.getByLabelText('Missed')).toBeTruthy();
+    // C-14: the missed card comes before today's workout rather than hiding it.
+    const headers = screen
+      .getAllByRole('header')
+      .map((h) => h.props.accessibilityLabel ?? h.props.children);
+    expect(headers.indexOf(missed.props.accessibilityLabel)).toBeLessThan(
+      headers.indexOf('Full body A'),
+    );
+
+    expect(screen.getByRole('button', { name: 'Move this one only' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Skip Full body B' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Do now and push the rest back' }));
+    expect(schedule.doNow).toHaveBeenCalledWith('pw0');
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/session/s5'));
+  });
+});
+
+describe('Missed workouts and schedule changes on Today (FR-7.6, FR-4.14, §7.2)', () => {
+  it('lists the other missed workouts, oldest first, each opening its detail', async () => {
+    show({
+      ...workout,
+      missed: [
+        { workoutId: 'pw0', name: 'Full body B', date: '2026-09-11' },
+        { workoutId: 'pw9', name: 'Full body A', date: '2026-09-14' },
+      ],
+    });
+    await render(<TodayScreen />);
+    expect(screen.getByText('You missed Full body B (Fri 11 Sep)')).toBeTruthy();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Full body A, Monday 14 September, missed' }),
+    );
+    expect(mockPush).toHaveBeenCalledWith('/workout/pw9');
+  });
+
+  it('leaves out Do now while a workout is in progress', async () => {
+    show({
+      ...workout,
+      inProgress: { sessionId: 's9', name: 'Full body A', startedAt: '2026-09-16T08:00:00.000Z' },
+      missed: [{ workoutId: 'pw0', name: 'Full body B', date: '2026-09-15' }],
+    });
+    await render(<TodayScreen />);
+    expect(screen.queryByRole('button', { name: 'Do now and push the rest back' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Move this one only' })).toBeTruthy();
+  });
+
+  it('says why a missed workout couldn’t be done now', async () => {
+    schedule.doNow.mockResolvedValue({
+      ok: false,
+      message: 'This workout is already done or skipped.',
+    });
+    show({ ...workout, missed: [{ workoutId: 'pw0', name: 'Full body B', date: '2026-09-15' }] });
+    await render(<TodayScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Do now and push the rest back' }));
+    expect(await screen.findByText('This workout is already done or skipped.')).toBeTruthy();
+  });
+
+  it('offers Move, Skip and Push rest back from today’s workout ⋯ menu', async () => {
+    show(workout);
+    await render(<TodayScreen />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'More for Full body A' }));
+    for (const label of ['Move', 'Skip', 'Push rest back']) {
+      expect(screen.getByRole('button', { name: label })).toBeTruthy();
+    }
+    await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Skip workout' }));
+    expect(schedule.skip).toHaveBeenCalledWith('pw1');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'More for Full body A' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Push rest back' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Push back 1 day' }));
+    expect(schedule.shift).toHaveBeenCalledWith('pw1', 1);
+  });
+
+  it('FR-4.14: says when the plan’s last day has passed, and offers to push the rest back', async () => {
+    show({
+      ...workout,
+      card: { kind: 'rest', next: null },
+      missed: [{ workoutId: 'pw1', name: 'Full body A', date: '2026-09-16' }],
+      ended: true,
+    });
+    await render(<TodayScreen />);
+    expect(screen.getByRole('header', { name: 'Your plan’s last day has passed.' })).toBeTruthy();
+    expect(screen.queryByText('Rest day')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Push rest back' }));
+    expect(screen.getByRole('header', { name: 'Shift the plan' })).toBeTruthy();
   });
 });

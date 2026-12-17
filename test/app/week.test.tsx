@@ -5,6 +5,15 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import WeekScreen from '../../app/(tabs)/week';
 import PlanOverviewScreen from '../../app/plan/[id]/overview';
 import WorkoutDetailScreen from '../../app/workout/[id]';
+import type { PlannedWorkout } from '@/core';
+import {
+  useScheduleActions,
+  useScheduleHistory,
+  useScheduleScope,
+  type ScheduleActions,
+  type ScheduleHistoryRow,
+  type ScheduleScopeView,
+} from '@/features/schedule';
 import { useStartWorkout } from '@/features/today';
 import {
   usePlanOverview,
@@ -33,13 +42,60 @@ jest.mock('@/features/week', () => ({
   useWorkoutDetail: jest.fn(),
   usePlanOverview: jest.fn(),
 }));
+jest.mock('@/features/schedule', () => ({
+  ...jest.requireActual('@/features/schedule'),
+  useScheduleActions: jest.fn(),
+  useScheduleScope: jest.fn(),
+  useScheduleHistory: jest.fn(),
+}));
 jest.mock('@/features/today', () => ({ useStartWorkout: jest.fn() }));
 
 const start = jest.fn();
 jest.mocked(useStartWorkout).mockReturnValue({ start, startAdHoc: jest.fn(), starting: false });
+const schedule: jest.Mocked<ScheduleActions> = {
+  doNow: jest.fn(),
+  shift: jest.fn().mockResolvedValue({ ok: true }),
+  move: jest.fn().mockResolvedValue({ ok: true }),
+  skip: jest.fn().mockResolvedValue({ ok: true }),
+  undo: jest.fn().mockResolvedValue({ ok: true }),
+  busy: false,
+};
+jest.mocked(useScheduleActions).mockReturnValue(schedule);
+
+// Mon/Wed/Fri from Monday 14 September; pw1 is Wednesday's Full body A, and today is Monday.
+const pw = (id: string, date: string, over: Partial<PlannedWorkout> = {}): PlannedWorkout => ({
+  id,
+  planId: 'plan',
+  phaseId: 'p',
+  cycleGroupId: 'p',
+  cycleWorkoutId: id === 'pw1' ? 'A' : 'B',
+  cycleSlotId: null,
+  phaseCycleIndex: 1,
+  weekIndex: 1,
+  scheduledDate: date,
+  status: 'upcoming',
+  sessionId: null,
+  skippedAt: null,
+  ...over,
+});
+const scope = (workouts: PlannedWorkout[]): ScheduleScopeView => ({
+  today: '2026-09-14',
+  workoutId: 'pw1',
+  name: 'Full body A',
+  date: '2026-09-16',
+  workouts,
+  names: new Map([
+    ['A', 'Full body A'],
+    ['B', 'Full body B'],
+  ]),
+  sortOrder: new Map(),
+});
+const week = [pw('pw0', '2026-09-14'), pw('pw1', '2026-09-16'), pw('pw2', '2026-09-18')];
 
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.mocked(useScheduleScope).mockReturnValue({ status: 'ready', scope: null });
+  jest.mocked(useScheduleHistory).mockReturnValue({ status: 'ready', rows: [] });
 });
 
 const thisWeek: WeekScreenView = {
@@ -181,6 +237,8 @@ const detail: WorkoutDetailView = {
   durationMin: 55,
   sessionId: null,
   canStart: true,
+  canDoNow: false,
+  canReschedule: true,
   rows: [
     {
       exerciseId: 'e1',
@@ -249,16 +307,110 @@ describe('Workout detail (§7.3)', () => {
   });
 
   it('resumes a workout in progress, and opens a finished one’s session', async () => {
-    show({ ...detail, status: 'in_progress', sessionId: 's1', canStart: false });
+    show({
+      ...detail,
+      status: 'in_progress',
+      sessionId: 's1',
+      canStart: false,
+      canReschedule: false,
+    });
     const { rerender } = await render(<WorkoutDetailScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Resume' }));
     expect(mockRouter.replace).toHaveBeenCalledWith('/session/s1');
 
-    show({ ...detail, status: 'completed', sessionId: 's1', canStart: false, rows: [] });
+    show({
+      ...detail,
+      status: 'completed',
+      sessionId: 's1',
+      canStart: false,
+      canReschedule: false,
+      rows: [],
+    });
     await rerender(<WorkoutDetailScreen />);
     expect(screen.getByText('Done. The session shows what you lifted.')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'View session' }));
     expect(mockRouter.replace).toHaveBeenCalledWith('/history/s1');
+    // Nothing left to move or skip.
+    expect(screen.queryByRole('button', { name: 'Move this one only' })).toBeNull();
+  });
+
+  it('FR-7.6: does a missed workout now and opens its session', async () => {
+    schedule.doNow.mockResolvedValue({ ok: true, sessionId: 's2' });
+    show({ ...detail, status: 'missed', canStart: false, canDoNow: true });
+    await render(<WorkoutDetailScreen />);
+
+    expect(screen.queryByRole('button', { name: 'Start workout' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pull forward' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Do now and push the rest back' }));
+    expect(schedule.doNow).toHaveBeenCalledWith('pw1');
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/session/s2'));
+  });
+
+  it('D-4: moves only this workout, warning before a day that has one already', async () => {
+    jest.mocked(useScheduleScope).mockReturnValue({ status: 'ready', scope: scope(week) });
+    show({ ...detail, status: 'upcoming', canStart: false });
+    await render(<WorkoutDetailScreen />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Move this one only' }));
+    expect(screen.getByRole('header', { name: 'Move Full body A' })).toBeTruthy();
+    // It starts on the day after its own, which is free.
+    expect(screen.getByLabelText('New date: Thursday 17 September')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Move' })).toBeEnabled();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'A day later' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('You’ll have 2 workouts on Fri');
+    await fireEvent.press(screen.getByRole('button', { name: 'Move anyway' }));
+    expect(schedule.move).toHaveBeenCalledWith('pw1', '2026-09-18');
+    await waitFor(() =>
+      expect(screen.queryByRole('header', { name: 'Move Full body A' })).toBeNull(),
+    );
+  });
+
+  it('FR-4.5: previews a push back, and says why a pull forward can’t stack (D-3)', async () => {
+    jest.mocked(useScheduleScope).mockReturnValue({ status: 'ready', scope: scope(week) });
+    show({ ...detail, status: 'upcoming', canStart: false });
+    await render(<WorkoutDetailScreen />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Push rest back' }));
+    expect(
+      screen.getByText('Wed 16 → Thu 17, Fri 18 → Sat 19. Plan now ends Sat 19 Sep.'),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'One day more' }));
+    expect(
+      screen.getByText('Wed 16 → Fri 18, Fri 18 → Sun 20. Plan now ends Sun 20 Sep.'),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Pull forward' }));
+    // Wednesday − 2 is Monday, where Monday's workout (not yet done) stays.
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'That would put two workouts on Mon 14 Sep: Full body B is there already. To share a day, use Move this one only.',
+    );
+    expect(screen.getByRole('button', { name: 'Pull forward 2 days' })).toBeDisabled();
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Push back' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Push back 2 days' }));
+    expect(schedule.shift).toHaveBeenCalledWith('pw1', 2);
+  });
+
+  it('FR-4.12: skips after a confirmation, and shows a refusal in place', async () => {
+    jest.mocked(useScheduleScope).mockReturnValue({ status: 'ready', scope: scope(week) });
+    schedule.skip.mockResolvedValueOnce({
+      ok: false,
+      message: 'Finish or discard the workout in progress first.',
+    });
+    show({ ...detail, status: 'upcoming', canStart: false });
+    await render(<WorkoutDetailScreen />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.getByRole('header', { name: 'Skip Full body A?' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Skip workout' }));
+    expect(
+      await screen.findByText('Finish or discard the workout in progress first.'),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Skip workout' }));
+    expect(schedule.skip).toHaveBeenCalledTimes(2);
+    await waitFor(() =>
+      expect(screen.queryByRole('header', { name: 'Skip Full body A?' })).toBeNull(),
+    );
   });
 
   it('closes, and says so when the workout has gone', async () => {
@@ -337,6 +489,79 @@ describe('Plan overview (FR-8.4, FR-8.3, §7.3)', () => {
       screen.getByRole('button', { name: 'Full body B, Monday 21 September, Upcoming' }),
     );
     expect(mockRouter.push).toHaveBeenCalledWith('/workout/d1');
+  });
+
+  it('FR-4.13: lists schedule changes newest first, with Undo on the latest (C-3)', async () => {
+    // Early morning UTC, so the same calendar day from Auckland to New York.
+    const rows: ScheduleHistoryRow[] = [
+      {
+        id: 'c2',
+        summary: 'Moved Full body B from Tue 22 Sep to Wed 23 Sep',
+        createdAt: '2026-09-16T05:00:00.000Z',
+        undone: false,
+        undo: { available: true },
+      },
+      {
+        id: 'c1',
+        summary: 'Pushed back 1 day from Wed 16 Sep',
+        createdAt: '2026-09-14T05:00:00.000Z',
+        undone: true,
+        undo: null,
+      },
+    ];
+    jest.mocked(useScheduleHistory).mockReturnValue({ status: 'ready', rows });
+    jest.mocked(usePlanOverview).mockReturnValue({ status: 'ready', overview });
+    schedule.undo.mockResolvedValueOnce({
+      ok: false,
+      message: 'Only the latest change can be undone.',
+    });
+    await render(<PlanOverviewScreen />);
+
+    expect(screen.getByRole('header', { name: 'Schedule history' })).toBeTruthy();
+    expect(screen.getAllByTestId('schedule-change')).toHaveLength(2);
+    expect(
+      screen.getByLabelText(
+        'Moved Full body B from Tue 22 Sep to Wed 23 Sep, changed Wednesday 16 September',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText(
+        'Pushed back 1 day from Wed 16 Sep, changed Monday 14 September, undone',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Mon 14 Sep · Undone')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Undo/ })).toHaveLength(1);
+
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Undo: Moved Full body B from Tue 22 Sep to Wed 23 Sep' }),
+    );
+    expect(schedule.undo).toHaveBeenCalledWith('c2');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Only the latest change can be undone.',
+    );
+  });
+
+  it('says why the latest change can’t be undone, and when there are none', async () => {
+    jest.mocked(usePlanOverview).mockReturnValue({ status: 'ready', overview });
+    const { rerender } = await render(<PlanOverviewScreen />);
+    expect(screen.getByText(/^No changes yet/)).toBeTruthy();
+
+    const why = 'A workout it moved has been done or skipped since, so it can’t be undone.';
+    jest.mocked(useScheduleHistory).mockReturnValue({
+      status: 'ready',
+      rows: [
+        {
+          id: 'c1',
+          summary: 'Pushed back 1 day from Wed 16 Sep',
+          createdAt: '2026-09-14T05:00:00.000Z',
+          undone: false,
+          undo: { available: false, why },
+        },
+      ],
+    });
+    await rerender(<PlanOverviewScreen />);
+    expect(screen.getByText(why)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Undo/ })).toBeNull();
   });
 
   it('says so when the plan has gone', async () => {

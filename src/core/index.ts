@@ -8,6 +8,7 @@ export * from './dates';
 export * from './e1rm';
 export * from './loads';
 export * from './schedule/generate';
+export * from './schedule/shift';
 export * from './schedule/status';
 export * from './deload';
 export * from './estimate';

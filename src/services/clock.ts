@@ -13,3 +13,9 @@ export function today(): LocalDate {
 export function now(): string {
   return new Date().toISOString();
 }
+
+/** The device's local time of day, "HH:MM", e.g. to tell whether today's reminder has passed. */
+export function localTime(): string {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}

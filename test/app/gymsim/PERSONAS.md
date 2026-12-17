@@ -22,10 +22,11 @@ walkthrough as Markdown, with a text dump of every screen they look at.
 - Each main lift has an RPE top set followed by back-off sets. Accessories use double
   progression.
 - Adds a warm-up set and then deletes it, raises the top set, swaps a busy machine, and misses
-  two workouts in week 1.
+  two workouts in week 1. He skips the first from the missed card and leaves the second.
 - Leaves a week 2 session open to fix last week's rows in History, then comes back to it.
 - Stresses: top sets on Today and in a session, the exercise menu, double progression, the
-  week header on rest days, editing a past session while another is in progress.
+  week header on rest days, the missed card, editing a past session while another is in
+  progress.
 
 ## Priya, a busy parent (`priya.test.tsx`)
 

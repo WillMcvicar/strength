@@ -8,6 +8,7 @@ import { repositories } from '@/data/repositories';
 import { exclusive, type ServiceContext, type ServiceResult } from './context';
 import { recordSessionProgression } from './doubleProgression';
 import { recordSessionPrs } from './personalRecords';
+import { reconcileTx } from './reconcile';
 
 export interface SessionSummary {
   name: string;
@@ -70,7 +71,8 @@ export function finishSession(
 
     // Step 4: each linked exercise moves its workout's track on (§3.12).
     await recordSessionProgression(r, session, exercises, ctx.now);
-    // TODO(Slice 10): step 5, finish with reconcile(ctx.today) once it exists (DESIGN §2.5).
+    // Step 5 (§2.5).
+    await reconcileTx(r, ctx);
 
     return {
       ok: true,

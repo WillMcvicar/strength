@@ -13,6 +13,7 @@ import type { Db } from '@/data/db';
 import { liveDb, type LiveDb } from '@/data/live';
 import { repositories } from '@/data/repositories';
 import { DatabaseProvider } from '@/features/database';
+import { reconcileNow } from '@/features/reconcile';
 import { useRestTimerStore } from '@/features/restTimer';
 
 import { openMigratedTestDb } from '../../db/betterSqlite3';
@@ -23,6 +24,7 @@ export const mockClock = { today: '2026-09-14', now: '2026-09-14T17:00:00.000Z' 
 jest.mock('@/services/clock', () => ({
   today: () => mockClock.today,
   now: () => mockClock.now,
+  localTime: () => new Date(mockClock.now).toTimeString().slice(0, 5),
 }));
 
 /** Screens showing the time re-render when the simulated clock moves. */
@@ -327,11 +329,15 @@ export class Phone {
     return text;
   }
 
-  /** Cold launch: the §7.1 launch rules choose the first screen, as the root layout does. */
+  /**
+   * Cold launch, as the root layout does it: reconcile runs (§2.5), then the §7.1 launch rules
+   * choose the first screen.
+   */
   async launch(): Promise<void> {
     await this.close();
     this.stack = [];
     mockLaunch.reopened = false;
+    await reconcileNow(this.db);
     const s = await this.db.getFirstAsync<{ ack: string | null; onboarded: string | null }>(
       'SELECT disclaimer_ack_at AS ack, onboarding_completed_at AS onboarded FROM settings',
     );

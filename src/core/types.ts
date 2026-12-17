@@ -337,6 +337,39 @@ export interface PlannedWorkout {
   skippedAt: string | null;
 }
 
+// ───────────── Schedule history (FR-4.13, DESIGN §4.3, §4.5) ─────────────
+
+/** One workout's date change. */
+export interface DateChange {
+  id: string;
+  from: LocalDate;
+  to: LocalDate;
+}
+
+export type ScheduleChangeType = 'shift' | 'move' | 'repin' | 'pause' | 'length' | 'insert_deload';
+
+/**
+ * Every §4.5 payload carries the date changes undo writes back; length and deload changes add
+ * more fields, which come with those features.
+ */
+export interface SchedulePayload {
+  changes: DateChange[];
+}
+
+export interface ScheduleChange {
+  id: string;
+  planId: string;
+  type: ScheduleChangeType;
+  fromPlannedWorkoutId: string | null;
+  fromWeekIndex: number | null;
+  offsetDays: number | null;
+  payload: SchedulePayload;
+  /** "Pushed back 2 days from Wed 24 Sep". */
+  summary: string;
+  createdAt: string;
+  undoneAt: string | null;
+}
+
 // ───────────── Sessions (FR-9, DESIGN §4.3) ─────────────
 
 export type SessionKind = 'planned' | 'ad_hoc' | 'one_rm_estimate' | 'test_day';

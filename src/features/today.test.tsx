@@ -224,3 +224,46 @@ describe('useToday with double progression (FR-7.2, FR-3.15)', () => {
     });
   });
 });
+
+describe('useToday with missed workouts (FR-7.6, FR-4.14, C-14)', () => {
+  const ctx = { today: '2026-09-14', now: '2026-09-14T17:30:00.000Z', newId: idSequence('m') };
+
+  it('lists the missed workouts oldest first, alongside the day’s own card', async () => {
+    await startBeginner();
+    const { result } = await renderHook(() => useToday('2026-09-18'), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    expect(result.current).toMatchObject({
+      card: { kind: 'workout', name: 'Full body A' },
+      missed: [
+        { name: 'Full body A', date: '2026-09-14' },
+        { name: 'Full body B', date: '2026-09-16' },
+      ],
+      ended: false,
+    });
+  });
+
+  it('leaves out a workout from the day before whose session is still in progress', async () => {
+    await startBeginner();
+    const [monday] = await repositories(db).plannedWorkouts.listByPlan('plan');
+    const started = await startSession(db, { plannedWorkoutId: monday!.id }, ctx);
+    if (!started.ok) throw new Error(started.reason);
+
+    const { result } = await renderHook(() => useToday('2026-09-15'), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current).toMatchObject({ missed: [], inProgress: { name: 'Full body A' } });
+  });
+
+  it('says the plan’s last day has passed while workouts are still missed (FR-4.14)', async () => {
+    await startBeginner();
+    // Six weeks from Monday 14 September: the last workout is Friday 23 October.
+    const { result } = await renderHook(() => useToday('2026-10-24'), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    expect(result.current).toMatchObject({ card: { kind: 'rest', next: null }, ended: true });
+    const missed = result.current.status === 'ready' ? result.current.missed : [];
+    expect(missed).toHaveLength(18);
+    expect(missed[0]).toMatchObject({ date: '2026-09-14' });
+    expect(missed.at(-1)).toMatchObject({ date: '2026-10-23' });
+  });
+});

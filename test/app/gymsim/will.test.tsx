@@ -149,7 +149,24 @@ test('Will: Monday upper session with a top set', async () => {
   phone.note('Tuesday: Will is stuck at work and misses Lower Squat.');
   phone.at('2026-09-16', '07:00');
   await phone.launch();
-  phone.look('Wednesday morning, the day after missing Lower Squat');
+  // AC-6, C-14: the missed workout comes first, with its three options; Wednesday is a rest day.
+  const wednesday = phone.look('Wednesday morning, the day after missing Lower Squat');
+  expect(wednesday).toContain('You missed Lower Squat (Tue 15 Sep)');
+  for (const option of [
+    'Do now and push the rest back',
+    'Move this one only',
+    'Skip Lower Squat',
+  ]) {
+    expect(phone.has(option)).toBe(true);
+  }
+  phone.note(
+    'Will keeps his week as it is: Friday is a leg day anyway. He skips Lower Squat (FR-4.12).',
+  );
+  await phone.tap('Skip Lower Squat');
+  phone.look('Skip confirmation');
+  await phone.tap('Skip workout');
+  const afterSkip = phone.look('Wednesday after skipping');
+  expect(afterSkip).not.toContain('You missed');
 
   phone.at('2026-09-17', '06:30');
   await phone.launch();
@@ -172,6 +189,8 @@ test('Will: Monday upper session with a top set', async () => {
   const saturday = phone.look('Saturday, Today');
   expect(saturday).toContain('Week 1 of 12');
   expect(saturday).not.toContain('Week 2 of 12');
+  // Friday's miss is offered on its own; he leaves it there for now.
+  expect(saturday).toContain('You missed Lower Deadlift (Fri 18 Sep)');
   await phone.open('/week');
   phone.look('Saturday, Week tab');
 

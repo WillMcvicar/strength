@@ -9,6 +9,7 @@ import RootLayout from '../../app/_layout';
 import { useOpenDatabase } from '@/features/database';
 import { useDisclaimer } from '@/features/disclaimer';
 import { useOnboarding } from '@/features/onboarding';
+import { useReconcile } from '@/features/reconcile';
 
 jest.mock('expo-font', () => ({ useFonts: jest.fn() }));
 jest.mock('expo-router', () => {
@@ -27,6 +28,7 @@ jest.mock('expo-router', () => {
 });
 jest.mock('@/features/disclaimer', () => ({ useDisclaimer: jest.fn() }));
 jest.mock('@/features/onboarding', () => ({ useOnboarding: jest.fn() }));
+jest.mock('@/features/reconcile', () => ({ useReconcile: jest.fn() }));
 jest.mock('@/features/database', () => ({
   DatabaseProvider: ({ children }: { children: unknown }) => children,
   useOpenDatabase: jest.fn(),
@@ -86,6 +88,8 @@ describe('RootLayout', () => {
     fonts.mockReturnValue([true, null]);
     database.mockReturnValue(ready);
     await render(<RootLayout />);
+    // DESIGN §2.5: reconcile runs from inside the database provider.
+    expect(useReconcile).toHaveBeenCalled();
 
     expect(screen.getByText('screen:(tabs)')).toBeTruthy();
   });
