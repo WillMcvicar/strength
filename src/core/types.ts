@@ -372,6 +372,43 @@ export interface ScheduleChange {
 
 // ───────────── Sessions (FR-9, DESIGN §4.3) ─────────────
 
+// ───────────── Reviews (DESIGN §4.3, FR-3.8, FR-3.9) ─────────────
+
+export type ReviewKind = 'cycle' | 'final';
+export type ReviewStatus = 'pending' | 'completed';
+export type SuggestionSource = 'estimated' | 'test_day' | 'percent' | 'fixed' | 'none';
+export type ReviewDecision = 'accepted' | 'edited' | 'kept';
+
+export interface CycleReview {
+  id: string;
+  planId: string;
+  kind: ReviewKind;
+  /** Null for the Final Review; a cycle review's cycle is (group, index) (D-14). */
+  cycleGroupId: string | null;
+  phaseCycleIndex: number | null;
+  status: ReviewStatus;
+  sessionsCompleted: number;
+  sessionsPlanned: number;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface CycleReviewItem {
+  id: string;
+  cycleReviewId: string;
+  skillId: string;
+  previousOneRmKg: number;
+  suggestedOneRmKg: number | null;
+  /** The best qualifying e1RM this cycle, rounded (D-26). */
+  referenceE1rmKg: number | null;
+  heaviestSingleKg: number | null;
+  suggestionSource: SuggestionSource;
+  isFallback: boolean;
+  sourceSetLogId: string | null;
+  confirmedOneRmKg: number | null;
+  decision: ReviewDecision | null;
+}
+
 export type SessionKind = 'planned' | 'ad_hoc' | 'one_rm_estimate' | 'test_day';
 export type SessionStatus = 'in_progress' | 'completed';
 

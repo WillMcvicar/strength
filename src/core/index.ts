@@ -19,3 +19,4 @@ export * from './prs';
 export * from './doubleProgression';
 export * from './tracking';
 export * from './week';
+export * from './reviews';
