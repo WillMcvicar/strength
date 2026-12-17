@@ -1,7 +1,7 @@
 // The blueprint shared by templates and plans: phases, increase rules, workouts, slots,
 // exercises and sets (DESIGN §4.1, D-20). A continuation reads its blueprint from its original
 // phase (DESIGN §4.4); callers pass that phase's id.
-import { asc, eq, inArray } from 'drizzle-orm';
+import { asc, eq, getTableColumns, inArray } from 'drizzle-orm';
 
 import type {
   CycleExercise,
@@ -63,6 +63,16 @@ export function blueprintRepository(o: Orm) {
 
     async insertIncreaseRule(row: IncreaseRule): Promise<void> {
       await o.insert(increaseRule).values(row);
+    },
+
+    /** Every per-skill increase rule of a plan's phases (FR-3.5). */
+    async increaseRulesOfPlan(planId: string): Promise<IncreaseRule[]> {
+      return o
+        .select(getTableColumns(increaseRule))
+        .from(increaseRule)
+        .innerJoin(phase, eq(increaseRule.phaseId, phase.id))
+        .where(eq(phase.planId, planId))
+        .orderBy(asc(increaseRule.phaseId), asc(increaseRule.skillId));
     },
 
     async insertWorkout(row: CycleWorkout): Promise<void> {
