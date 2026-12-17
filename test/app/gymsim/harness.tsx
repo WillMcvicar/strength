@@ -141,6 +141,16 @@ const routes: { pattern: RegExp; load: () => ComponentType; params: string[] }[]
     params: ['id'],
   },
   {
+    pattern: /^\/plan\/([^/?]+)\/summary$/,
+    load: () => require('../../../app/plan/[id]/summary').default,
+    params: ['id'],
+  },
+  {
+    pattern: /^\/review\/([^/?]+)$/,
+    load: () => require('../../../app/review/[id]').default,
+    params: ['id'],
+  },
+  {
     pattern: /^\/plan\/([^/?]+)\/overview$/,
     load: () => require('../../../app/plan/[id]/overview').default,
     params: ['id'],

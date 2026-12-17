@@ -1,11 +1,12 @@
 // Session summary (FR-9.8, FR-10.2, DESIGN §7.7): duration, sets completed and total volume, the
-// PRs it set (a first log is named, not celebrated, C-7), then the effort rating and a note. A
-// finished cycle leads into its Cycle Review in Slice 11.
+// PRs it set (a first log is named, not celebrated, C-7), then the effort rating and a note. When
+// it finished a cycle (or the program), Done leads into the oldest pending review (§7.7, D-6).
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useReviewAfterSession } from '@/features/reviews';
 import { useSession, useSessionActions } from '@/features/session';
 import { BottomBar } from '@/ui/components/BottomBar';
 import { Button } from '@/ui/components/Button';
@@ -30,6 +31,7 @@ export default function SessionSummaryScreen() {
   const { id, ended } = useLocalSearchParams<{ id: string; ended?: string }>();
   const view = useSession(id);
   const actions = useSessionActions(id);
+  const reviewId = useReviewAfterSession(id);
   const c = useColors();
   const type = useTypography();
   const [notes, setNotes] = useState<string | null>(null);
@@ -54,7 +56,8 @@ export default function SessionSummaryScreen() {
   const sets = formatSetCount(session.setsCompleted);
   const done = async () => {
     if (notes !== null) await actions.details({ notes });
-    backToToday();
+    if (reviewId) router.replace(`/review/${reviewId}`);
+    else backToToday();
   };
 
   return (

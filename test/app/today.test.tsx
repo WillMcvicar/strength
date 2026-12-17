@@ -10,6 +10,7 @@ import {
   type ScheduleActions,
   type ScheduleScopeView,
 } from '@/features/schedule';
+import { usePendingReview } from '@/features/reviews';
 import { useStartWorkout, useToday, type TodayPlanView, type TodayView } from '@/features/today';
 
 const mockPush = jest.fn();
@@ -26,6 +27,9 @@ jest.mock('@/features/schedule', () => ({
 jest.mock('@/features/today', () => ({ useToday: jest.fn(), useStartWorkout: jest.fn() }));
 jest.mock('@/features/samplePlan', () => ({ useSamplePlan: jest.fn() }));
 jest.mock('@/features/launch', () => ({ takeLaunchReopen: jest.fn(() => false) }));
+jest.mock('@/features/reviews', () => ({
+  usePendingReview: jest.fn(() => ({ status: 'ready', review: null })),
+}));
 
 const load = jest.fn(async () => {});
 const start = jest.fn();
@@ -461,5 +465,53 @@ describe('Missed workouts and schedule changes on Today (FR-7.6, FR-4.14, §7.2)
     expect(screen.queryByText('Rest day')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Push rest back' }));
     expect(screen.getByRole('header', { name: 'Shift the plan' })).toBeTruthy();
+  });
+
+  it('FR-4.14: Finish plan opens the oldest pending review, which leads to the Final Review', async () => {
+    jest.mocked(usePendingReview).mockReturnValueOnce({
+      status: 'ready',
+      review: { reviewId: 'final', message: 'Your Final Review is ready.' },
+    });
+    show({
+      ...workout,
+      card: { kind: 'rest', next: null },
+      missed: [{ workoutId: 'pw1', name: 'Full body A', date: '2026-09-16' }],
+      ended: true,
+    });
+    await render(<TodayScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Finish plan' }));
+    expect(mockPush).toHaveBeenCalledWith('/review/final');
+  });
+});
+
+describe('AC-16 Pending review', () => {
+  it('shows a banner above the card that opens the oldest pending review (FR-7.2a, AC-50)', async () => {
+    jest.mocked(usePendingReview).mockReturnValueOnce({
+      status: 'ready',
+      review: { reviewId: 'r2', message: 'Your Cycle 2 review is ready.' },
+    });
+    show(workout);
+    await render(<TodayScreen />);
+    expect(screen.getByTestId('banner')).toHaveTextContent(/Your Cycle 2 review is ready\./);
+    await fireEvent.press(screen.getByRole('button', { name: 'Review' }));
+    expect(mockPush).toHaveBeenCalledWith('/review/r2');
+  });
+
+  it('shows the banner with no plan, for a plan that finished by itself (FR-4.14)', async () => {
+    jest.mocked(usePendingReview).mockReturnValueOnce({
+      status: 'ready',
+      review: { reviewId: 'final', message: 'Your Final Review is ready.' },
+    });
+    show({
+      status: 'ready',
+      unit: 'kg',
+      card: { kind: 'no_plan' },
+      plan: null,
+      inProgress: null,
+      missed: [],
+      ended: false,
+    });
+    await render(<TodayScreen />);
+    expect(screen.getByText('Your Final Review is ready.')).toBeTruthy();
   });
 });

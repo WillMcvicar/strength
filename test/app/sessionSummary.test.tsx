@@ -6,6 +6,7 @@ import { formatTime } from '@/ui/format';
 
 import SessionSummaryScreen from '../../app/session/summary/[id]';
 import type { PrView } from '@/features/prs';
+import { useReviewAfterSession } from '@/features/reviews';
 import { useSession, useSessionActions, type SessionView } from '@/features/session';
 
 const mockReplace = jest.fn();
@@ -25,6 +26,7 @@ jest.mock('react-native-safe-area-context', () => {
   return { SafeAreaView: View };
 });
 jest.mock('@/features/session', () => ({ useSession: jest.fn(), useSessionActions: jest.fn() }));
+jest.mock('@/features/reviews', () => ({ useReviewAfterSession: jest.fn(() => null) }));
 
 const details = jest.fn(async () => ({ ok: true as const }));
 jest
@@ -124,6 +126,16 @@ describe('Session summary (§7.7)', () => {
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockReplace).not.toHaveBeenCalled();
     expect(details).toHaveBeenCalledWith({ notes: 'Felt strong' });
+  });
+
+  it('leads into the Cycle Review when this session finished its cycle (§7.7)', async () => {
+    jest.mocked(useSession).mockReturnValue({ status: 'ready', session: finished });
+    jest.mocked(useReviewAfterSession).mockReturnValue('r2');
+    await render(<SessionSummaryScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/review/r2'));
+    expect(mockBack).not.toHaveBeenCalled();
+    jest.mocked(useReviewAfterSession).mockReturnValue(null);
   });
 
   it('opens Today when there is nothing to summarise and nothing behind it', async () => {

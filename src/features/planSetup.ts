@@ -2,9 +2,9 @@
 // plan. Reads through repositories; every write goes through a service.
 import { useCallback, useState } from 'react';
 
-import { firstOnOrAfter, tmKg, type LocalDate, type Unit } from '@/core';
+import { firstOnOrAfter, reviewOrder, tmKg, type LocalDate, type Unit } from '@/core';
 import type { Db } from '@/data/db';
-import { repositories } from '@/data/repositories';
+import { repositories, type Repositories } from '@/data/repositories';
 import { createPlanFromTemplate } from '@/services/createPlanFromTemplate';
 import { today as clockToday } from '@/services/clock';
 import { startPlan, type StartPlanError } from '@/services/startPlan';
@@ -49,6 +49,8 @@ export interface PlanSetupView {
   weekStart: 0 | 1;
   /** FR-4.1: starting this plan ends the one that's running. */
   activePlanName: string | null;
+  /** Its oldest pending review: ending it discards them, so the sheet offers it first (§7.5). */
+  activePlanReviewId: string | null;
 }
 
 export type PlanSetupScreenView =
@@ -114,7 +116,16 @@ async function readSetup(db: Db, planId: string, today: LocalDate): Promise<Plan
     increment: settings.unit === 'kg' ? settings.weightIncrementKg : settings.weightIncrementLb,
     weekStart: settings.weekStart,
     activePlanName: active?.name ?? null,
+    activePlanReviewId: active ? await oldestPendingReviewId(r, active.id) : null,
   };
+}
+
+async function oldestPendingReviewId(r: Repositories, planId: string): Promise<string | null> {
+  const [reviews, workouts] = await Promise.all([
+    r.reviews.listByPlan(planId),
+    r.plannedWorkouts.listByPlan(planId),
+  ]);
+  return reviewOrder(reviews, workouts)[0]?.id ?? null;
 }
 
 /** The training max a 1RM gives, for the "→ TM 99 kg (90%)" line (FR-3.2, DESIGN §7.5). */
@@ -129,6 +140,8 @@ export interface StartPlanArgs {
   startDate: LocalDate;
   weekdayPins: Record<string, number>;
   oneRms: Record<string, number>;
+  /** FR-4.1: the user confirmed ending the running plan to start this one. */
+  endCurrent?: boolean;
 }
 
 export function useStartPlan(): {

@@ -118,3 +118,12 @@ export function formatTime(iso: string): string {
   const d = new Date(iso);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
+
+/**
+ * A stored kilogram value as a number sheet shows it: in the display unit, to 2 dp (DESIGN §3.1).
+ * Compare a typed value against this, not against kilograms: 100 kg is 220.46 lb on the sheet,
+ * and 220.46 lb back in kilograms is not quite 100.
+ */
+export function displayValue(kg: number, unit: Unit): number {
+  return Math.round(toDisplay(kg, unit) * 100) / 100;
+}

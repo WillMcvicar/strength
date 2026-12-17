@@ -13,6 +13,7 @@ import {
 } from '@/features/planSetup';
 import { BottomBar } from '@/ui/components/BottomBar';
 import { Button } from '@/ui/components/Button';
+import { ConfirmSheet } from '@/ui/components/ConfirmSheet';
 import { DateStepper } from '@/ui/components/DateStepper';
 import { EstimateSheet } from '@/ui/components/EstimateSheet';
 import { InfoTip } from '@/ui/components/InfoTip';
@@ -26,8 +27,8 @@ import { useTypography } from '@/ui/typography';
 const STEPS = ['Start date', 'Training days', 'Your 1RMs'] as const;
 
 // Plan setup (FR-2.3, FR-3.3, DESIGN §7.5): start date, training days and 1RMs, then "Start
-// plan". Ending an active plan to start another needs endPlan (Slice 11), so until then this
-// explains the block rather than offering the §7.5 ConfirmSheet.
+// plan". Starting one while another runs ends that one, after a ConfirmSheet that offers its
+// pending review first (§7.5, FR-4.15).
 export default function PlanSetupScreen() {
   const c = useColors();
   const type = useTypography();
@@ -53,6 +54,7 @@ function Setup({ setup }: { setup: PlanSetupView }) {
   const c = useColors();
   const type = useTypography();
   const { start, busy } = useStartPlan();
+  const [confirming, setConfirming] = useState(false);
 
   const [step, setStep] = useState(0);
   const [startDate, setStartDate] = useState<LocalDate>(setup.defaultStartDate);
@@ -89,9 +91,11 @@ function Setup({ setup }: { setup: PlanSetupView }) {
 
   const missing = setup.skills.find((s) => !isPositive(oneRms[s.skillId]));
 
-  const onStart = async () => {
+  const onStart = async (endCurrent: boolean) => {
     setError(null);
+    setConfirming(false);
     const reason = await start({
+      endCurrent,
       planId: setup.planId,
       startDate,
       weekdayPins: pins,
@@ -110,10 +114,14 @@ function Setup({ setup }: { setup: PlanSetupView }) {
     }
     setError(
       reason === 'plan_already_current'
-        ? `${setup.activePlanName ?? 'Another plan'} is still running. Ending a plan to start another one is coming soon.`
-        : "That didn't work. Check the dates and 1RMs and try again.",
+        ? `${setup.activePlanName ?? 'Another plan'} is still running.`
+        : reason === 'session_in_progress'
+          ? 'Finish or discard the workout in progress first.'
+          : "That didn't work. Check the dates and 1RMs and try again.",
     );
   };
+  const active = setup.activePlanName;
+  const reviewId = setup.activePlanReviewId;
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: c.bg }]}>
@@ -186,7 +194,7 @@ function Setup({ setup }: { setup: PlanSetupView }) {
             </Text>
             {setup.activePlanName !== null && (
               <Notice
-                message={`${setup.activePlanName} is still running. Only one plan can be active at a time.`}
+                message={`${setup.activePlanName} is still running. Only one plan can be active at a time, so starting this one ends it.`}
               />
             )}
             {error !== null && <Notice message={error} alert />}
@@ -201,11 +209,36 @@ function Setup({ setup }: { setup: PlanSetupView }) {
           <Button
             label={missing ? `Add a 1RM for ${missing.name}` : 'Start plan'}
             disabled={missing !== undefined || busy}
-            onPress={() => void onStart()}
+            onPress={() => (active === null ? void onStart(false) : setConfirming(true))}
           />
         )}
         {step > 0 && <Button label="Back" variant="ghost" onPress={() => setStep(step - 1)} />}
       </BottomBar>
+      {/* §7.5: the running plan's pending review is offered before it is discarded (D-24). */}
+      <ConfirmSheet
+        visible={confirming && active !== null}
+        title={`Start ${setup.planName}?`}
+        message={`Starting this plan will end ${active ?? ''}. Your history and PRs are kept.${
+          reviewId ? ' Its pending review will be discarded unless you do it first.' : ''
+        }`}
+        confirmLabel={reviewId ? 'Review now' : `End ${active ?? ''} and start`}
+        destructive={reviewId === null}
+        alternative={
+          reviewId
+            ? {
+                label: 'End without reviewing',
+                destructive: true,
+                onPress: () => void onStart(true),
+              }
+            : undefined
+        }
+        onConfirm={() => {
+          if (!reviewId) return void onStart(true);
+          setConfirming(false);
+          router.push(`/review/${reviewId}`);
+        }}
+        onCancel={() => setConfirming(false)}
+      />
     </SafeAreaView>
   );
 }
