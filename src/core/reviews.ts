@@ -240,7 +240,7 @@ export function programEnded(
 }
 
 /** The cycle that ends the program: the one reaching its last week. */
-function finalCycleOf(cycles: readonly PlanCycle[]): PlanCycle | null {
+export function finalCycleOf(cycles: readonly PlanCycle[]): PlanCycle | null {
   return [...cycles].sort((a, b) => a.lastWeek - b.lastWeek).at(-1) ?? null;
 }
 

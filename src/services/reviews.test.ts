@@ -21,6 +21,7 @@ import { completeSet } from './completeSet';
 import type { ServiceContext } from './context';
 import { createPlanFromTemplate } from './createPlanFromTemplate';
 import { doMissedNow } from './doMissedNow';
+import { editBlueprint } from './editBlueprint';
 import { endPlan } from './endPlan';
 import { finishSession } from './finishSession';
 import { openReview } from './openReview';
@@ -218,6 +219,26 @@ describe('AC-49 Final Review replaces the last Cycle Review', () => {
     ]);
     // Every workout is done, so the plan has completed by itself (FR-4.14).
     expect(await r.plans.get('plan')).toMatchObject({ status: 'completed' });
+  });
+});
+
+describe('D-5 the cycle that ends the program has no Cycle Review', () => {
+  it('withdraws a pending one when a builder edit makes its cycle the last (C-5)', async () => {
+    await squatBlock({ weeks: 6 });
+    await finishAll(weeks(1, 4));
+    const at = on(ctx, days(5)[0]!);
+    for (const slot of await r.blueprints.slotsOfPlan('plan')) {
+      const removed = await editBlueprint(
+        db,
+        { planId: 'plan', edit: { kind: 'remove_slot', slotId: slot.id } },
+        at,
+      );
+      if (!removed.ok) throw new Error(removed.reason);
+    }
+    expect((await reviews()).map((v) => [v.kind, v.phaseCycleIndex, v.status])).toEqual([
+      ['cycle', 1, 'pending'],
+      ['final', null, 'pending'],
+    ]);
   });
 });
 

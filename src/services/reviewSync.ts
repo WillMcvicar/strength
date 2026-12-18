@@ -5,6 +5,7 @@
 import {
   cycleKey,
   cycleReviewsDue,
+  finalCycleOf,
   finalReviewBasis,
   incrementFor,
   isCycleResolved,
@@ -126,7 +127,9 @@ export async function refreshReviewsTx(
 
 async function refreshTx(r: Repositories, ctx: ServiceContext, inputs: ReviewInputs) {
   const reviews = reviewOrder(await r.reviews.listByPlan(inputs.plan.id), inputs.workouts);
-  const cycles = new Map(planCycles(inputs.workouts).map((c) => [cycleKey(c), c]));
+  const planned = planCycles(inputs.workouts);
+  const cycles = new Map(planned.map((c) => [cycleKey(c), c]));
+  const final = finalCycleOf(planned);
   const ended = programEnded(inputs.workouts, ctx.today, inputs.inProgressIds);
   for (const review of reviews) {
     if (review.kind === 'final') {
@@ -135,7 +138,13 @@ async function refreshTx(r: Repositories, ctx: ServiceContext, inputs: ReviewInp
       continue;
     }
     const cycle = cycles.get(cycleKey(review));
-    if (!cycle || !isCycleResolved(cycle.workouts, ctx.today, inputs.inProgressIds)) {
+    // The cycle that ends the program never has one: the Final Review replaces it (D-5). A
+    // builder edit that removes the later workouts can make an earlier cycle the last (C-5).
+    if (
+      !cycle ||
+      cycle === final ||
+      !isCycleResolved(cycle.workouts, ctx.today, inputs.inProgressIds)
+    ) {
       await r.reviews.delete(review.id);
       continue;
     }
