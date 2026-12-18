@@ -24,7 +24,7 @@ Every app that did those things wanted a subscription for them. So this one is f
 no premium tier, no ads, no accounts, no tracking, and no running costs to pass on (SRS §1.3). It
 works entirely offline, because a gym is the worst place to depend on a signal.
 
-It is also built the way I'd want to build software professionally: a written specification before
+It is also built via a written specification before
 any code, requirement IDs traced from the spec through the tests to the commits, and CI that has to
 be green (SRS §1.4).
 
