@@ -74,6 +74,7 @@ const scope: ScheduleScopeView = {
 jest.mocked(useScheduleScope).mockReturnValue({ status: 'ready', scope });
 
 const plan: TodayPlanView = {
+  planId: 'plan',
   header: 'Block 2 · Cycle 4 · Week 9 of 13',
   ribbon: [
     { name: 'Block 1', type: 'training', weeks: 6 },

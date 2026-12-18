@@ -241,8 +241,8 @@ test('Sam finishes his second cycle and takes the suggested increase', async () 
   expect(phone.look('Monday of cycle 3')).toContain(
     '[el: Back squat, 5 sets of 5 reps, at RPE 7 to 8, 140 pounds]',
   );
-  await phone.open(`/plan/${planId}/overview`);
-  expect(phone.look('Plan overview: 1RMs')).toContain(
+  await phone.open(`/plan/${planId}`);
+  expect(phone.look('Plan Detail: 1RMs')).toContain(
     'Back squat: 1RM 195 lb, training max 175.5 lb',
   );
 });

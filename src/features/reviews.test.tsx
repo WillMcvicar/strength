@@ -146,7 +146,15 @@ describe('AC-14 Cycle Review: increase', () => {
     // Cycle 3 (week 5) shows the new values.
     const oneRms = (await readPlanOneRms(db, 'plan', days(5)[0]!))!;
     expect(oneRms.skills).toEqual([
-      { skillId: SQUAT, name: 'Back squat', oneRmKg: 115, tmKg: 103.5 },
+      {
+        skillId: SQUAT,
+        name: 'Back squat',
+        oneRmKg: 115,
+        tmKg: 103.5,
+        tmPercent: 0.9,
+        editable: false,
+        increment: 2.5,
+      },
     ]);
   });
 });
@@ -372,7 +380,17 @@ describe('AC-17 Cycle lock', () => {
       unit: 'kg',
       lock: 'this_cycle',
       note: 'Locked until the end of this cycle. You’ll be able to update it in the Cycle Review.',
-      skills: [{ skillId: SQUAT, name: 'Back squat', oneRmKg: 110, tmKg: 99 }],
+      skills: [
+        {
+          skillId: SQUAT,
+          name: 'Back squat',
+          oneRmKg: 110,
+          tmKg: 99,
+          tmPercent: 0.9,
+          editable: false,
+          increment: 2.5,
+        },
+      ],
     });
   });
 });

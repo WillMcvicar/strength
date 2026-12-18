@@ -1,5 +1,5 @@
 // The Week tab, Workout detail and the plan overview (FR-8.1–8.4, D-7, DESIGN §7.3), rendered from
-// view-model states with the hooks mocked.
+// view-model states with the hooks mocked. Plan Detail's sections are in planDetail.test.tsx.
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import WeekScreen from '../../app/(tabs)/week';
@@ -8,14 +8,10 @@ import WorkoutDetailScreen from '../../app/workout/[id]';
 import type { PlannedWorkout } from '@/core';
 import {
   useScheduleActions,
-  useScheduleHistory,
   useScheduleScope,
   type ScheduleActions,
-  type ScheduleHistoryRow,
   type ScheduleScopeView,
 } from '@/features/schedule';
-import { usePlanOneRms } from '@/features/oneRms';
-import { useEndPlan, usePlanEnding } from '@/features/programSummary';
 import { useStartWorkout } from '@/features/today';
 import {
   usePlanOverview,
@@ -48,17 +44,8 @@ jest.mock('@/features/schedule', () => ({
   ...jest.requireActual('@/features/schedule'),
   useScheduleActions: jest.fn(),
   useScheduleScope: jest.fn(),
-  useScheduleHistory: jest.fn(),
 }));
 jest.mock('@/features/today', () => ({ useStartWorkout: jest.fn() }));
-jest.mock('@/features/oneRms', () => ({
-  usePlanOneRms: jest.fn(() => ({ status: 'ready', oneRms: null })),
-}));
-jest.mock('@/features/programSummary', () => ({
-  ...jest.requireActual('@/features/programSummary'),
-  usePlanEnding: jest.fn(() => ({ status: 'ready', plan: null })),
-  useEndPlan: jest.fn(() => ({ end: jest.fn(), busy: false })),
-}));
 
 const start = jest.fn();
 jest.mocked(useStartWorkout).mockReturnValue({ start, startAdHoc: jest.fn(), starting: false });
@@ -105,7 +92,6 @@ const week = [pw('pw0', '2026-09-14'), pw('pw1', '2026-09-16'), pw('pw2', '2026-
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(useScheduleScope).mockReturnValue({ status: 'ready', scope: null });
-  jest.mocked(useScheduleHistory).mockReturnValue({ status: 'ready', rows: [] });
 });
 
 const thisWeek: WeekScreenView = {
@@ -499,176 +485,6 @@ describe('Plan overview (FR-8.4, FR-8.3, §7.3)', () => {
       screen.getByRole('button', { name: 'Full body B, Monday 21 September, Upcoming' }),
     );
     expect(mockRouter.push).toHaveBeenCalledWith('/workout/d1');
-  });
-
-  it('FR-4.13: lists schedule changes newest first, with Undo on the latest (C-3)', async () => {
-    // Early morning UTC, so the same calendar day from Auckland to New York.
-    const rows: ScheduleHistoryRow[] = [
-      {
-        id: 'c2',
-        summary: 'Moved Full body B from Tue 22 Sep to Wed 23 Sep',
-        createdAt: '2026-09-16T05:00:00.000Z',
-        undone: false,
-        undo: { available: true },
-      },
-      {
-        id: 'c1',
-        summary: 'Pushed back 1 day from Wed 16 Sep',
-        createdAt: '2026-09-14T05:00:00.000Z',
-        undone: true,
-        undo: null,
-      },
-    ];
-    jest.mocked(useScheduleHistory).mockReturnValue({ status: 'ready', rows });
-    jest.mocked(usePlanOverview).mockReturnValue({ status: 'ready', overview });
-    schedule.undo.mockResolvedValueOnce({
-      ok: false,
-      message: 'Only the latest change can be undone.',
-    });
-    await render(<PlanOverviewScreen />);
-
-    expect(screen.getByRole('header', { name: 'Schedule history' })).toBeTruthy();
-    expect(screen.getAllByTestId('schedule-change')).toHaveLength(2);
-    expect(
-      screen.getByLabelText(
-        'Moved Full body B from Tue 22 Sep to Wed 23 Sep, changed Wednesday 16 September',
-      ),
-    ).toBeTruthy();
-    expect(
-      screen.getByLabelText(
-        'Pushed back 1 day from Wed 16 Sep, changed Monday 14 September, undone',
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText('Mon 14 Sep · Undone')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: /^Undo/ })).toHaveLength(1);
-
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Undo: Moved Full body B from Tue 22 Sep to Wed 23 Sep' }),
-    );
-    expect(schedule.undo).toHaveBeenCalledWith('c2');
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Only the latest change can be undone.',
-    );
-  });
-
-  it('says why the latest change can’t be undone, and when there are none', async () => {
-    jest.mocked(usePlanOverview).mockReturnValue({ status: 'ready', overview });
-    const { rerender } = await render(<PlanOverviewScreen />);
-    expect(screen.getByText(/^No changes yet/)).toBeTruthy();
-
-    const why = 'A workout it moved has been done or skipped since, so it can’t be undone.';
-    jest.mocked(useScheduleHistory).mockReturnValue({
-      status: 'ready',
-      rows: [
-        {
-          id: 'c1',
-          summary: 'Pushed back 1 day from Wed 16 Sep',
-          createdAt: '2026-09-14T05:00:00.000Z',
-          undone: false,
-          undo: { available: false, why },
-        },
-      ],
-    });
-    await rerender(<PlanOverviewScreen />);
-    expect(screen.getByText(why)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Undo/ })).toBeNull();
-  });
-
-  it('AC-17 Cycle lock: shows the 1RMs read-only, with the lock note', async () => {
-    jest.mocked(usePlanOverview).mockReturnValue({ status: 'ready', overview });
-    jest.mocked(usePlanOneRms).mockReturnValueOnce({
-      status: 'ready',
-      oneRms: {
-        unit: 'kg',
-        lock: 'this_cycle',
-        note: 'Locked until the end of this cycle. You’ll be able to update it in the Cycle Review.',
-        skills: [{ skillId: 'sq', name: 'Back squat', oneRmKg: 110, tmKg: 99 }],
-      },
-    });
-    await render(<PlanOverviewScreen />);
-    expect(screen.getByRole('header', { name: '1RM & training max' })).toBeTruthy();
-    expect(screen.getByLabelText('Back squat: 1RM 110 kg, training max 99 kg')).toBeTruthy();
-    expect(screen.getByText(/Locked until the end of this cycle/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /1RM/ })).toBeNull();
-  });
-
-  it('AC-68 Ending a plan early: offers Review now or End without reviewing', async () => {
-    const end = jest.fn().mockResolvedValue({ ok: true });
-    jest.mocked(useEndPlan).mockReturnValue({ end, busy: false });
-    jest.mocked(usePlanOverview).mockReturnValue({ status: 'ready', overview });
-    jest.mocked(usePlanEnding).mockReturnValue({
-      status: 'ready',
-      plan: {
-        planId: 'plan',
-        name: 'Beginner Strength',
-        running: true,
-        pendingReviewId: 'r2',
-        sessionInProgress: false,
-      },
-    });
-    await render(<PlanOverviewScreen />);
-
-    await fireEvent.press(screen.getByRole('button', { name: 'End plan' }));
-    expect(screen.getByRole('header', { name: 'End Beginner Strength?' })).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Review now' }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/review/r2?ending=1');
-    expect(end).not.toHaveBeenCalled();
-
-    await fireEvent.press(screen.getByRole('button', { name: 'End plan' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'End without reviewing' }));
-    // This file's route mock gives every screen the id "pw1".
-    expect(end).toHaveBeenCalledWith('pw1');
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/plan/pw1/summary'));
-    jest.mocked(usePlanEnding).mockReturnValue({ status: 'ready', plan: null });
-  });
-
-  it('ends a plan with no review waiting after one confirmation', async () => {
-    const end = jest.fn().mockResolvedValue({ ok: true });
-    jest.mocked(useEndPlan).mockReturnValue({ end, busy: false });
-    jest.mocked(usePlanOverview).mockReturnValue({ status: 'ready', overview });
-    jest.mocked(usePlanEnding).mockReturnValue({
-      status: 'ready',
-      plan: {
-        planId: 'plan',
-        name: 'Beginner Strength',
-        running: true,
-        pendingReviewId: null,
-        sessionInProgress: false,
-      },
-    });
-    await render(<PlanOverviewScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'End plan' }));
-    expect(
-      screen.getByText(
-        'Workouts from today on will be marked as not done. Your history and PRs are kept.',
-      ),
-    ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Review now' })).toBeNull();
-    const buttons = screen.getAllByRole('button', { name: 'End plan' });
-    await fireEvent.press(buttons.at(-1)!);
-    expect(end).toHaveBeenCalledWith('pw1');
-    jest.mocked(usePlanEnding).mockReturnValue({ status: 'ready', plan: null });
-  });
-
-  it('says why a plan can’t end while one of its workouts is in progress, before any review', async () => {
-    jest.mocked(usePlanOverview).mockReturnValue({ status: 'ready', overview });
-    jest.mocked(usePlanEnding).mockReturnValue({
-      status: 'ready',
-      plan: {
-        planId: 'plan',
-        name: 'Beginner Strength',
-        running: true,
-        pendingReviewId: 'r2',
-        sessionInProgress: true,
-      },
-    });
-    await render(<PlanOverviewScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'End plan' }));
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Finish or discard the workout in progress first.',
-    );
-    expect(screen.queryByRole('button', { name: 'Review now' })).toBeNull();
-    jest.mocked(usePlanEnding).mockReturnValue({ status: 'ready', plan: null });
   });
 
   it('says so when the plan has gone', async () => {

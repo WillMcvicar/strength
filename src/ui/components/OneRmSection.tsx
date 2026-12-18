@@ -1,16 +1,23 @@
-// "1RM & training max" (DESIGN §7.9 section 3, FR-3.4, AC-17): the current cycle's values per
-// skill, read-only, with a note saying when and where they can change.
-import { StyleSheet, Text, View } from 'react-native';
+// "1RM & training max" (DESIGN §7.9 section 3, FR-3.3b, FR-3.4, AC-17): the current cycle's values
+// per skill, with a note saying when and where they can change. Before the plan's first workout,
+// and for a lift added later with no 1RM yet, a row opens the editor (D-48).
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatLoad } from '@/core';
-import type { PlanOneRmsView } from '@/features/oneRms';
+import type { PlanOneRmsView, PlanOneRmView } from '@/features/oneRms';
 
 import { useColors } from '../theme';
-import { radius, spacing } from '../tokens';
+import { radius, spacing, touch } from '../tokens';
 import { useTypography } from '../typography';
 import { InfoTip } from './InfoTip';
 
-export function OneRmSection({ oneRms }: { oneRms: PlanOneRmsView }) {
+export interface OneRmSectionProps {
+  oneRms: PlanOneRmsView;
+  /** Opens the editor for an editable lift; without it, every row is read-only. */
+  onEdit?: (skill: PlanOneRmView) => void;
+}
+
+export function OneRmSection({ oneRms, onEdit }: OneRmSectionProps) {
   const c = useColors();
   const type = useTypography();
   const { unit } = oneRms;
@@ -22,18 +29,37 @@ export function OneRmSection({ oneRms }: { oneRms: PlanOneRmsView }) {
         </Text>
         <InfoTip term="tm" />
       </View>
-      {oneRms.skills.map((s) => (
-        <View
-          key={s.skillId}
-          accessible
-          accessibilityLabel={`${s.name}: 1RM ${formatLoad(s.oneRmKg, unit)}, training max ${formatLoad(s.tmKg, unit)}`}
-          style={styles.row}
-        >
-          <Text style={[type.body, styles.grow, { color: c.ink }]}>{s.name}</Text>
-          <Text style={[type.label, { color: c.ink }]}>1RM {formatLoad(s.oneRmKg, unit)}</Text>
-          <Text style={[type.body, { color: c.inkMuted }]}>TM {formatLoad(s.tmKg, unit)}</Text>
-        </View>
-      ))}
+      {oneRms.skills.map((s) => {
+        const oneRm = s.oneRmKg === null ? 'Not set' : formatLoad(s.oneRmKg, unit);
+        const tm = s.tmKg === null ? null : formatLoad(s.tmKg, unit);
+        const spoken = `${s.name}: 1RM ${oneRm}${tm ? `, training max ${tm}` : ''}`;
+        const verb = s.oneRmKg === null ? 'Set' : 'Change';
+        const content = (
+          <>
+            <Text style={[type.body, styles.grow, { color: c.ink }]}>{s.name}</Text>
+            <Text style={[type.label, { color: c.ink }]}>1RM {oneRm}</Text>
+            {tm && <Text style={[type.body, { color: c.inkMuted }]}>TM {tm}</Text>}
+            {s.editable && onEdit && (
+              <Text style={[type.label, { color: c.plateBlue }]}>{verb}</Text>
+            )}
+          </>
+        );
+        return s.editable && onEdit ? (
+          <Pressable
+            key={s.skillId}
+            accessibilityRole="button"
+            accessibilityLabel={`${spoken}. ${verb} 1RM`}
+            onPress={() => onEdit(s)}
+            style={[styles.row, styles.target]}
+          >
+            {content}
+          </Pressable>
+        ) : (
+          <View key={s.skillId} accessible accessibilityLabel={spoken} style={styles.row}>
+            {content}
+          </View>
+        );
+      })}
       <Text style={[type.caption, { color: c.inkMuted }]}>
         {oneRms.lock === 'this_cycle' ? '🔒 ' : ''}
         {oneRms.note}
@@ -46,5 +72,6 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.card, gap: spacing.sm },
   heading: { flexDirection: 'row', alignItems: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: spacing.sm },
+  target: { minHeight: touch.min, alignItems: 'center' },
   grow: { flexGrow: 1, flexShrink: 1 },
 });

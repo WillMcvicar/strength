@@ -1,7 +1,7 @@
 // The blueprint shared by templates and plans: phases, increase rules, workouts, slots,
 // exercises and sets (DESIGN §4.1, D-20). A continuation reads its blueprint from its original
 // phase (DESIGN §4.4); callers pass that phase's id.
-import { asc, eq, getTableColumns, inArray } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray } from 'drizzle-orm';
 
 import type {
   CycleExercise,
@@ -16,6 +16,14 @@ import type { Orm } from '../orm';
 import { cycleExercise, cycleSet, cycleSlot, cycleWorkout, increaseRule, phase } from '../schema';
 
 export type PhasePatch = Partial<Omit<Phase, 'id' | 'templateId' | 'planId'>>;
+export type WorkoutPatch = Partial<Pick<CycleWorkout, 'name' | 'sortOrder'>>;
+export type SlotPatch = Partial<
+  Pick<CycleSlot, 'weekday' | 'cycleWorkoutId' | 'retiredFromGroupWeek' | 'sortOrder'>
+>;
+export type ExercisePatch = Partial<
+  Pick<CycleExercise, 'sortOrder' | 'supersetGroup' | 'restSec' | 'notes'>
+>;
+export type IncreaseRulePatch = Partial<Omit<IncreaseRule, 'id' | 'phaseId' | 'skillId'>>;
 
 export interface BlueprintExercise {
   exercise: CycleExercise;
@@ -61,8 +69,29 @@ export function blueprintRepository(o: Orm) {
       await o.update(phase).set(patch).where(eq(phase.id, id));
     },
 
+    /** Its workouts, slots, exercises, sets and rules go with it (ON DELETE CASCADE). */
+    async deletePhase(id: string): Promise<void> {
+      await o.delete(phase).where(eq(phase.id, id));
+    },
+
     async insertIncreaseRule(row: IncreaseRule): Promise<void> {
       await o.insert(increaseRule).values(row);
+    },
+
+    async updateIncreaseRule(id: string, patch: IncreaseRulePatch): Promise<void> {
+      await o.update(increaseRule).set(patch).where(eq(increaseRule.id, id));
+    },
+
+    async deleteIncreaseRule(id: string): Promise<void> {
+      await o.delete(increaseRule).where(eq(increaseRule.id, id));
+    },
+
+    async increaseRule(phaseId: string, skillId: string): Promise<IncreaseRule | null> {
+      return (
+        (await o.query.increaseRule.findFirst({
+          where: and(eq(increaseRule.phaseId, phaseId), eq(increaseRule.skillId, skillId)),
+        })) ?? null
+      );
     },
 
     /** Every per-skill increase rule of a plan's phases (FR-3.5). */
@@ -79,13 +108,35 @@ export function blueprintRepository(o: Orm) {
       await o.insert(cycleWorkout).values(row);
     },
 
+    async workout(id: string): Promise<CycleWorkout | null> {
+      return (await o.query.cycleWorkout.findFirst({ where: eq(cycleWorkout.id, id) })) ?? null;
+    },
+
+    async updateWorkout(id: string, patch: WorkoutPatch): Promise<void> {
+      await o.update(cycleWorkout).set(patch).where(eq(cycleWorkout.id, id));
+    },
+
+    /** Its slots, exercises and sets go with it; planned workouts must not refer to it (C-5). */
+    async deleteWorkout(id: string): Promise<void> {
+      await o.delete(cycleWorkout).where(eq(cycleWorkout.id, id));
+    },
+
     async insertSlot(row: CycleSlot): Promise<void> {
       await o.insert(cycleSlot).values(row);
     },
 
-    /** Pins a slot to a weekday (FR-4.2). */
-    async updateSlot(id: string, patch: Pick<CycleSlot, 'weekday'>): Promise<void> {
+    async slot(id: string): Promise<CycleSlot | null> {
+      return (await o.query.cycleSlot.findFirst({ where: eq(cycleSlot.id, id) })) ?? null;
+    },
+
+    /** Pins a slot to a weekday (FR-4.2), points it at another workout, or retires it (C-5). */
+    async updateSlot(id: string, patch: SlotPatch): Promise<void> {
       await o.update(cycleSlot).set(patch).where(eq(cycleSlot.id, id));
+    },
+
+    /** Only for a slot no planned workout refers to (C-5). */
+    async deleteSlot(id: string): Promise<void> {
+      await o.delete(cycleSlot).where(eq(cycleSlot.id, id));
     },
 
     /** Every workout of every phase of a plan, for names and schedule order (§3.8). */
@@ -114,8 +165,43 @@ export function blueprintRepository(o: Orm) {
       await o.insert(cycleExercise).values(row);
     },
 
+    async exercise(id: string): Promise<CycleExercise | null> {
+      return (await o.query.cycleExercise.findFirst({ where: eq(cycleExercise.id, id) })) ?? null;
+    },
+
+    async exercisesOfWorkout(workoutId: string): Promise<CycleExercise[]> {
+      return o
+        .select()
+        .from(cycleExercise)
+        .where(eq(cycleExercise.cycleWorkoutId, workoutId))
+        .orderBy(asc(cycleExercise.sortOrder));
+    },
+
+    async updateExercise(id: string, patch: ExercisePatch): Promise<void> {
+      await o.update(cycleExercise).set(patch).where(eq(cycleExercise.id, id));
+    },
+
+    /** Its sets and double-progression track go with it; sessions keep their copies (FR-2.9). */
+    async deleteExercise(id: string): Promise<void> {
+      await o.delete(cycleExercise).where(eq(cycleExercise.id, id));
+    },
+
     async insertSet(row: CycleSet): Promise<void> {
       await o.insert(cycleSet).values(row);
+    },
+
+    async setsOfExercise(exerciseId: string): Promise<CycleSet[]> {
+      return o
+        .select()
+        .from(cycleSet)
+        .where(eq(cycleSet.cycleExerciseId, exerciseId))
+        .orderBy(asc(cycleSet.setIndex));
+    },
+
+    /** Set logs snapshot their prescription (FR-3.12), so nothing refers to these rows. */
+    async replaceSets(exerciseId: string, rows: readonly CycleSet[]): Promise<void> {
+      await o.delete(cycleSet).where(eq(cycleSet.cycleExerciseId, exerciseId));
+      for (const row of rows) await o.insert(cycleSet).values(row);
     },
 
     async loadBlueprint(phaseId: string): Promise<Blueprint | null> {

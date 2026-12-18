@@ -42,6 +42,11 @@ export function oneRepMaxRepository(o: Orm) {
         .orderBy(desc(oneRepMaxHistory.setAt));
     },
 
+    /** FR-3.3b: a plan's own setup value, corrected before its first session. */
+    async update(id: string, patch: Pick<OneRepMaxHistory, 'oneRmKg' | 'setAt'>): Promise<void> {
+      await o.update(oneRepMaxHistory).set(patch).where(eq(oneRepMaxHistory.id, id));
+    },
+
     async insert(row: OneRepMaxHistory): Promise<void> {
       await o.insert(oneRepMaxHistory).values(row);
     },

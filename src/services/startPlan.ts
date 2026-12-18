@@ -3,13 +3,14 @@
 import { NEW_PROGRESSION } from '@/core/doubleProgression';
 import { isLocalDate } from '@/core/dates';
 import { generatePlannedWorkouts } from '@/core/schedule/generate';
-import type { LocalDate, Phase } from '@/core/types';
+import type { LocalDate } from '@/core/types';
 import type { Db } from '@/data/db';
 import { repositories } from '@/data/repositories';
 
 import { exclusive, type ServiceContext, type ServiceResult } from './context';
 import { isTracked } from './doubleProgression';
 import { endPlanTx } from './endPlan';
+import { percentBasedSkills } from './planSkills';
 import { reconcileTx } from './reconcile';
 
 export interface StartPlanInput {
@@ -186,23 +187,4 @@ export async function startPlanTx(
   await reconcileTx(r, ctx); // §2.5
 
   return { ok: true, plannedCount: planned.length };
-}
-
-/** The skills whose loads come from a training max, so a 1RM is required (FR-3.2, FR-3.3). */
-async function percentBasedSkills(
-  r: ReturnType<typeof repositories>,
-  phases: readonly Phase[],
-): Promise<Set<string>> {
-  const skills = new Set<string>();
-  for (const phase of phases) {
-    const blueprint = await r.blueprints.loadBlueprint(phase.id);
-    for (const w of blueprint?.workouts ?? []) {
-      for (const e of w.exercises) {
-        if (e.sets.some((s) => s.loadType === 'percent_tm' || s.loadType === 'top_set')) {
-          skills.add(e.exercise.skillId);
-        }
-      }
-    }
-  }
-  return skills;
 }

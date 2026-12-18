@@ -228,7 +228,11 @@ function PlanSummary({ plan }: { plan: TodayPlanView }) {
   const type = useTypography();
   return (
     <View style={styles.summary}>
-      <PlanRibbon phases={plan.ribbon} currentWeek={plan.currentWeek} />
+      <PlanRibbon
+        phases={plan.ribbon}
+        currentWeek={plan.currentWeek}
+        onPress={() => router.push(`/plan/${plan.planId}`)}
+      />
       <Text style={[type.label, { color: c.ink }]}>{plan.header}</Text>
       <ProgressMeter progress={plan.progress} />
     </View>

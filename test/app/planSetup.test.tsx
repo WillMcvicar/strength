@@ -170,10 +170,24 @@ describe('FR-3.3 step 3, the 1RMs', () => {
       endCurrent: false,
       planId: 'plan',
       startDate: '2026-09-21',
-      weekdayPins: { s1: 1, s2: 3 },
+      // Only days changed here are sent; the rest keep the plan's own days.
+      weekdayPins: {},
       oneRms: { skill_back_squat: 110, skill_bench_press: 90 },
     });
     expect(mockReplace).toHaveBeenCalledWith('/');
+  });
+
+  it('sends only the days changed in setup', async () => {
+    ready();
+    await render(<PlanSetupScreen />);
+    await goTo(2);
+    const pickerB = within(screen.getByLabelText('Week A · Full body B'));
+    await fireEvent.press(pickerB.getByLabelText('Friday'));
+    await goTo(2);
+    await fireEvent.changeText(screen.getByLabelText('Bench press one rep max in kg'), '90');
+    await fireEvent.press(screen.getByText('Start plan'));
+
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ weekdayPins: { s2: 5 } }));
   });
 
   it('FR-12.1 works in the display unit, and stores kilograms', async () => {

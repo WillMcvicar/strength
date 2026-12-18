@@ -45,6 +45,18 @@ export function planRepository(o: Orm) {
       await o.insert(planSkill).values(row);
     },
 
+    /**
+     * Deleting a plan cascades to its blueprint, schedule, reviews and tracks. Sessions and 1RM
+     * history are kept with `plan_id` set to null, and PRs are untouched (SRS §4, DESIGN §4.4).
+     */
+    async delete(id: string): Promise<void> {
+      await o.delete(plan).where(eq(plan.id, id));
+    },
+
+    async deleteSkill(id: string): Promise<void> {
+      await o.delete(planSkill).where(eq(planSkill.id, id));
+    },
+
     async updateSkill(id: string, patch: PlanSkillPatch): Promise<void> {
       await o.update(planSkill).set(patch).where(eq(planSkill.id, id));
     },

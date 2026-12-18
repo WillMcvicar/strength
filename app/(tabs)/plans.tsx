@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useCreatePlan } from '@/features/builderActions';
 import {
   usePlans,
   type ActivePlanView,
@@ -14,12 +16,14 @@ import { useColors } from '@/ui/theme';
 import { radius, spacing } from '@/ui/tokens';
 import { useTypography } from '@/ui/typography';
 
-// Plans (FR-2.1, FR-2.2, DESIGN §7.4): the active plan, my plans, and the built-in templates.
-// "Build a plan" arrives with the builder (Slice 12).
+// Plans (FR-2.1, FR-2.2, FR-2.4, DESIGN §7.4): the active plan, my plans, and the built-in
+// templates. A draft opens in the builder; any other plan opens Plan Detail (§7.9, D-48).
 export default function PlansScreen() {
   const c = useColors();
   const type = useTypography();
   const view = usePlans();
+  const { create, busy } = useCreatePlan();
+  const [createFailed, setCreateFailed] = useState(false);
 
   if (view.status === 'loading') return null;
   if (view.status === 'failed') {
@@ -64,7 +68,22 @@ export default function PlansScreen() {
           ))}
         </Section>
 
-        <Button label="Build a plan" variant="ghost" disabled onPress={() => {}} />
+        {createFailed && (
+          <Text accessibilityRole="alert" style={[type.body, { color: c.plateRedText }]}>
+            Couldn&apos;t start a new plan. Try again.
+          </Text>
+        )}
+        <Button
+          label="Build a plan"
+          variant="secondary"
+          disabled={busy}
+          onPress={() =>
+            void create().then((id) => {
+              setCreateFailed(id === null);
+              if (id !== null) router.push(`/plan/${id}/builder`);
+            })
+          }
+        />
       </ScrollView>
     </SafeAreaView>
   );
@@ -87,24 +106,43 @@ function ActiveCard({ plan }: { plan: ActivePlanView }) {
   const c = useColors();
   const type = useTypography();
   return (
-    <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.line }]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${plan.name}, ${plan.header}`}
+      accessibilityHint="Opens the plan"
+      onPress={() => router.push(`/plan/${plan.id}`)}
+      style={({ pressed }) => [
+        styles.card,
+        { backgroundColor: pressed ? c.surfaceSunk : c.surface, borderColor: c.line },
+      ]}
+    >
       <View style={styles.row}>
         <Text style={[type.title, styles.grow, { color: c.ink }]}>{plan.name}</Text>
         <Text style={[type.label, { color: c.inkMuted }]}>{plan.header}</Text>
       </View>
       <PlanRibbon phases={plan.ribbon} currentWeek={plan.currentWeek} />
-    </View>
+    </Pressable>
   );
 }
 
 function PlanRow({ plan }: { plan: PlanListItemView }) {
   const c = useColors();
   const type = useTypography();
+  const draft = plan.status === 'draft';
   return (
-    <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.line }]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${plan.name}, ${plan.subtitle}`}
+      accessibilityHint={draft ? 'Opens it in the plan builder' : 'Opens the plan'}
+      onPress={() => router.push(draft ? `/plan/${plan.id}/builder` : `/plan/${plan.id}`)}
+      style={({ pressed }) => [
+        styles.card,
+        { backgroundColor: pressed ? c.surfaceSunk : c.surface, borderColor: c.line },
+      ]}
+    >
       <Text style={[type.body, { color: c.ink }]}>{plan.name}</Text>
       <Text style={[type.label, { color: c.inkMuted }]}>{plan.subtitle}</Text>
-    </View>
+    </Pressable>
   );
 }
 

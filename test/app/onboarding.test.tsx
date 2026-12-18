@@ -11,6 +11,10 @@ jest.mock('react-native-safe-area-context', () => {
   return { SafeAreaView: View };
 });
 jest.mock('@/features/onboarding', () => ({ useOnboarding: jest.fn() }));
+const mockCreate = jest.fn(async (): Promise<string | null> => 'new-plan');
+jest.mock('@/features/builderActions', () => ({
+  useCreatePlan: () => ({ create: mockCreate, busy: false }),
+}));
 
 // The real hook reads through useLiveQuery, so the status only flips once the write has
 // committed. The screen waits for that before navigating, so the mock has to model it.
@@ -106,10 +110,25 @@ describe('DESIGN §7.15 step 5, get started', () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
   });
 
-  it('offers "Build a plan", which the builder enables (Slice 12)', async () => {
+  it('FR-2.4 "Build a plan" finishes onboarding and opens a new draft in the builder', async () => {
     await render(<OnboardingScreen />);
     await goTo(3);
-    expect(screen.getByText('Build a plan')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Build a plan'));
+
+    expect(complete).toHaveBeenCalledWith('kg');
+    expect(mockCreate).toHaveBeenCalled();
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/plan/new-plan/builder'));
+  });
+
+  it('FR-2.4 makes the draft before finishing, and stays put when it can’t be saved', async () => {
+    mockCreate.mockResolvedValueOnce(null);
+    await render(<OnboardingScreen />);
+    await goTo(3);
+    await fireEvent.press(screen.getByText('Build a plan'));
+
+    expect(await screen.findByText(/That didn.t save/)).toBeOnTheScreen();
+    expect(complete).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('stays put and says so when the save fails', async () => {

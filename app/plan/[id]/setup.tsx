@@ -58,9 +58,8 @@ function Setup({ setup }: { setup: PlanSetupView }) {
 
   const [step, setStep] = useState(0);
   const [startDate, setStartDate] = useState<LocalDate>(setup.defaultStartDate);
-  const [pins, setPins] = useState<Record<string, number>>(
-    Object.fromEntries(setup.slots.map((s) => [s.id, s.weekday])),
-  );
+  // Only the days changed here: the rest follow the plan, which the builder may change meanwhile.
+  const [pins, setPins] = useState<Record<string, number>>({});
   // Held as typed text in the display unit; converted to kg only on the way to the service.
   // The pre-fill is trimmed for display, so converting it back would not give the stored kg
   // exactly. An untouched field therefore submits the stored value itself, or C-13 would see a
@@ -89,7 +88,9 @@ function Setup({ setup }: { setup: PlanSetupView }) {
     return [...seen.values()].some((days) => new Set(days).size !== days.length);
   }, [pins, setup.slots]);
 
-  const missing = setup.skills.find((s) => !isPositive(oneRms[s.skillId]));
+  // A lift the builder added since this screen opened starts from its pre-fill.
+  const typed = (skillId: string) => oneRms[skillId] ?? prefilled[skillId] ?? '';
+  const missing = setup.skills.find((s) => !isPositive(typed(s.skillId)));
 
   const onStart = async (endCurrent: boolean) => {
     setError(null);
@@ -98,13 +99,16 @@ function Setup({ setup }: { setup: PlanSetupView }) {
       endCurrent,
       planId: setup.planId,
       startDate,
-      weekdayPins: pins,
+      // A day removed in the builder has no slot left to pin.
+      weekdayPins: Object.fromEntries(
+        Object.entries(pins).filter(([id]) => setup.slots.some((s) => s.id === id)),
+      ),
       oneRms: Object.fromEntries(
         setup.skills.map((s) => [
           s.skillId,
-          s.oneRmKg !== null && oneRms[s.skillId] === prefilled[s.skillId]
+          s.oneRmKg !== null && typed(s.skillId) === prefilled[s.skillId]
             ? s.oneRmKg
-            : toKg(Number(oneRms[s.skillId]), setup.unit),
+            : toKg(Number(typed(s.skillId)), setup.unit),
         ]),
       ),
     });
@@ -132,6 +136,12 @@ function Setup({ setup }: { setup: PlanSetupView }) {
         <Text accessibilityLiveRegion="polite" style={[type.label, { color: c.inkMuted }]}>
           Step {step + 1} of {STEPS.length} · {STEPS[step]}
         </Text>
+        <Button
+          label="Edit plan"
+          variant="ghost"
+          accessibilityLabel={`Edit ${setup.planName} in the plan builder`}
+          onPress={() => router.push(`/plan/${setup.planId}/builder?from=setup`)}
+        />
 
         {step === 0 && (
           <View style={styles.section}>
@@ -183,7 +193,7 @@ function Setup({ setup }: { setup: PlanSetupView }) {
                 unit={setup.unit}
                 increment={setup.increment}
                 tmPercent={setup.tmPercent}
-                value={oneRms[skill.skillId] ?? ''}
+                value={typed(skill.skillId)}
                 onChange={(value) => setOneRms((v) => ({ ...v, [skill.skillId]: value }))}
               />
             ))}

@@ -4,6 +4,7 @@
 import { useCallback, useState } from 'react';
 
 import {
+  incrementFor,
   oneRmForCycle,
   oneRmLock,
   progress,
@@ -26,8 +27,15 @@ import { useLiveQuery } from './useLiveQuery';
 export interface PlanOneRmView {
   skillId: string;
   name: string;
-  oneRmKg: number;
-  tmKg: number;
+  /** Null for a lift added after the start that has no 1RM yet (D-48). */
+  oneRmKg: number | null;
+  tmKg: number | null;
+  /** The lift's TM %, its own or the plan's. */
+  tmPercent: number;
+  /** Before the first session any lift can change (FR-3.3b); after it, only one with no 1RM. */
+  editable: boolean;
+  /** The lift's weight increment in the display unit, the editor's step. */
+  increment: number;
 }
 
 export interface PlanOneRmsView {
@@ -44,7 +52,7 @@ const LOCK_NOTES: Record<OneRmLock, string> = {
   this_cycle:
     'Locked until the end of this cycle. You’ll be able to update it in the Cycle Review.',
   reviews_only: 'These change when you confirm them in a Cycle Review.',
-  open: 'These change when you confirm them in a Cycle Review.',
+  open: 'You can change these until you log your first workout, then at each Cycle Review.',
 };
 
 /** The current cycle's 1RM and TM per skill, read-only (§7.9 section 3). */
@@ -74,9 +82,10 @@ export async function readPlanOneRms(
   ]);
   if (!plan || plan.status === 'draft' || phases.length === 0) return null;
   const position = weekPosition(phases, progress(phases, workouts, today, plan).currentWeek);
-  const names = new Map(
-    (await r.skills.getMany(planSkills.map((s) => s.skillId))).map((s) => [s.id, s.name]),
+  const skillsById = new Map(
+    (await r.skills.getMany(planSkills.map((s) => s.skillId))).map((s) => [s.id, s]),
   );
+  const running = plan.status === 'active' || plan.status === 'paused';
   const lock = oneRmLock(sessions, {
     cycleGroupId: position.cycleGroupId,
     phaseCycleIndex: position.phaseCycleIndex,
@@ -85,12 +94,16 @@ export async function readPlanOneRms(
   for (const ps of planSkills) {
     const rows = history.filter((h) => h.skillId === ps.skillId);
     const oneRmKg = oneRmForCycle(rows, ps.startingOneRmKg, position.weekIndex);
-    if (oneRmKg === null) continue;
+    const tmPercent = ps.tmPercent ?? plan.defaultTmPercent;
+    const skill = skillsById.get(ps.skillId);
     skills.push({
       skillId: ps.skillId,
-      name: names.get(ps.skillId) ?? 'Unknown exercise',
+      name: skill?.name ?? 'Unknown exercise',
       oneRmKg,
-      tmKg: tmKg(oneRmKg, ps.tmPercent ?? plan.defaultTmPercent),
+      tmKg: oneRmKg === null ? null : tmKg(oneRmKg, tmPercent),
+      tmPercent,
+      editable: running && (lock === 'open' || (oneRmKg === null && rows.length === 0)),
+      increment: incrementFor(skill ?? {}, settings, settings.unit),
     });
   }
   return {
