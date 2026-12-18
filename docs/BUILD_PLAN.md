@@ -27,7 +27,7 @@ can be checked. Its "Done when" check must pass before the next slice starts.
 | 9 | Week and progress | **Done** |
 | 10 | Missed workouts and schedule changes | **Done** |
 | 11 | Cycle Review and Final Review | **Done** |
-| 12 | Plan builder | |
+| 12 | Plan builder | **Done** |
 | 13 | Skill Library | |
 | 14 | Settings and data safety | |
 | 15 | Release hardening and v1.0 | |
@@ -258,6 +258,27 @@ the load table.
 
 - **IDs:** FR-1.7, FR-2.4, FR-2.6, FR-2.7, FR-2.9, FR-2.12 (insertion), FR-2.15 (editing). D-23,
   C-5. AC-30, AC-53.
+- **Built:** AC-30 and AC-53 have service tests, and the builder's rules (`src/core/builder.ts`) and
+  after-start slot edits (`src/core/schedule/edits.ts`) have full coverage. The gym sim builds a
+  plan through the real screens (`test/app/builder.test.tsx`): Lower (squat 4 × 5 @ 80% after a
+  top set, then curls) and Upper (bench), a schedule copied to Week B, a deload after week 6, then
+  setup, start, a 1RM change on Plan Detail, and a Saturday added after the start.
+- **Decided while building** (recorded as D-48, with SRS 1.8):
+  - A new plan gets the estimated rule with a +2.5% fallback; each %-based lift's rule can differ
+    from the phase's ("Same as phase").
+  - The deload sheet edits length, sets %, load % and RPE cap. A new sets % or RPE cap rebuilds
+    the deload's workouts after a warning; load % applies directly.
+  - "Remove deload" in a draft joins the weeks either side of it back into one phase (FR-2.12).
+  - After start, switching a day's workout switches its workouts still to do from today.
+  - Any plan can be deleted, keeping its history and PRs, except while one of its workouts is in
+    progress (new FR-4.16). Plan Detail offers it, and so does a draft's builder.
+  - Plan setup has "Edit plan"; the builder's Save returns there. Drafts in My plans open the
+    builder.
+  - Phase length, cycle length, deload settings and weekdays change only in a draft. Rules and
+    TM % lock at the first logged workout.
+  - A workout taken off its last day, but used by done or missed workouts, is kept and listed as
+    "Not on any day" so it can go back on a day.
+  - The skill picker's filters come with Slice 13.
 
 ### Slice 13 — Skill Library
 

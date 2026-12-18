@@ -25,11 +25,26 @@ SRS §11 (v1.0 Core Loop, v1.1 Periodisation, v1.2 Insight & Polish).
   - "Estimate it for me" offers "6+" reps and "Under 7" RPE, and says what to do instead.
   - Plan setup says a cautious 1RM guess is fine, and when it can still be changed.
   - "+ Add set" names its exercise for screen readers, and the exercise menu has View history.
+- The plan overview shows only the full plan grid. The 1RMs, schedule history and End plan moved
+  to Plan Detail.
 - Two workouts on the same day are always listed in their cycle order (DESIGN §3.8), not in
   the order their records were made.
 
 ### Added
 
+- The plan builder (build plan Slice 12, FR-1.7, FR-2.4, FR-2.6, FR-2.7, FR-2.9, FR-2.12,
+  FR-2.15, AC-30, AC-53, D-48): "Build a plan", in My plans or onboarding, opens a new plan with
+  one 12-week phase. Add workouts, pick exercises from the library, set each set's load type
+  (% of TM, top set, double progression, fixed or bodyweight), reps, RPE and rest, reorder
+  exercises and make supersets. Put workouts on days for each cycle week, copy a week, and
+  duplicate a workout to make a variant. Insert a deload after any week, or remove one, while the
+  plan is a draft. Each lift's suggested increase can follow the phase or have its own rule.
+- A running plan's workouts and days can still be edited: changes apply from today on, and done,
+  skipped and missed workouts stay as they were (FR-2.9, C-5).
+- Plan Detail, opened from the plan ribbon on Today or the plan card in My plans: phases, 1RMs and
+  training maxes, Push back and Pull forward, the schedule history with Undo, End plan and Delete
+  plan. Deleting a plan keeps its history and PRs (FR-4.16). Before the first workout, 1RMs can
+  be changed here (FR-3.3b).
 - Cycle Reviews and the Final Review (build plan Slice 11, FR-3.1, FR-3.4, FR-3.5, FR-3.7–3.11,
   FR-3.14, FR-4.15, FR-6.2, AC-14, AC-14b, AC-14c, AC-16, AC-17, AC-20, AC-24–27, AC-49, AC-50,
   AC-61–63, AC-65, AC-66, AC-68): when a cycle's workouts are all done, skipped or missed, a
