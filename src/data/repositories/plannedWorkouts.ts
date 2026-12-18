@@ -1,5 +1,5 @@
 // The generated schedule (FR-4.2). "Missed" is derived, never stored (DESIGN §3.7).
-import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 
 import type { LocalDate, PlannedWorkout } from '@/core/types';
 
@@ -9,7 +9,13 @@ import { cycleWorkout, plannedWorkout } from '../schema';
 export type PlannedWorkoutPatch = Partial<
   Pick<
     PlannedWorkout,
-    'scheduledDate' | 'weekIndex' | 'phaseId' | 'status' | 'sessionId' | 'skippedAt'
+    | 'scheduledDate'
+    | 'weekIndex'
+    | 'phaseId'
+    | 'status'
+    | 'sessionId'
+    | 'skippedAt'
+    | 'cycleWorkoutId'
   >
 >;
 
@@ -80,6 +86,12 @@ export function plannedWorkoutRepository(o: Orm) {
 
     async update(id: string, patch: PlannedWorkoutPatch): Promise<void> {
       await o.update(plannedWorkout).set(patch).where(eq(plannedWorkout.id, id));
+    },
+
+    /** Open workouts a blueprint edit removes (C-5); sessions keep theirs, unlinked. */
+    async deleteMany(ids: readonly string[]): Promise<void> {
+      if (ids.length === 0) return;
+      await o.delete(plannedWorkout).where(inArray(plannedWorkout.id, [...ids]));
     },
   };
 }

@@ -4,6 +4,7 @@ import { and, asc, desc, eq, exists, gte, inArray, lt, sql } from 'drizzle-orm';
 
 import type { LoggedProgression } from '@/core/doubleProgression';
 import type { PrSet } from '@/core/prs';
+import type { ReviewSet } from '@/core/reviews';
 import type { LocalDate, Session, SessionExercise, SetLog } from '@/core/types';
 
 import type { Orm } from '../orm';
@@ -259,6 +260,50 @@ export function sessionRepository(o: Orm) {
           asc(sessionExercise.sortOrder),
           asc(setLog.setIndex),
         );
+    },
+
+    /**
+     * The sets of a cycle's finished sessions (FR-3.8), for its review's suggestions and
+     * reference figures. Sessions carry their cycle as a label (D-27), so a shift never moves one.
+     */
+    async cycleSets(
+      planId: string,
+      cycleGroupId: string,
+      phaseCycleIndex: number,
+    ): Promise<ReviewSet[]> {
+      return o
+        .select({
+          id: setLog.id,
+          skillId: sessionExercise.skillId,
+          status: setLog.status,
+          isWarmup: setLog.isWarmup,
+          isTopSet: setLog.isTopSet,
+          isAmrap: setLog.isAmrap,
+          reps: setLog.reps,
+          rpe: setLog.rpe,
+          loadKg: setLog.loadKg,
+        })
+        .from(setLog)
+        .innerJoin(sessionExercise, eq(setLog.sessionExerciseId, sessionExercise.id))
+        .innerJoin(session, eq(sessionExercise.sessionId, session.id))
+        .where(
+          and(
+            eq(session.planId, planId),
+            eq(session.cycleGroupId, cycleGroupId),
+            eq(session.phaseCycleIndex, phaseCycleIndex),
+            eq(session.status, 'completed'),
+          ),
+        )
+        .orderBy(asc(session.startedAt), asc(sessionExercise.sortOrder), asc(setLog.setIndex));
+    },
+
+    /** A plan's sessions, oldest first: for the cycle lock (AC-17) and the Program Summary. */
+    async ofPlan(planId: string): Promise<Session[]> {
+      return o
+        .select()
+        .from(session)
+        .where(eq(session.planId, planId))
+        .orderBy(asc(session.startedAt), asc(session.id));
     },
 
     /** One session's completed sets in the order they were done, for detection on finish. */

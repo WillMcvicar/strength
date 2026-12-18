@@ -6,6 +6,7 @@ import type { Db } from '@/data/db';
 import { repositories, type Repositories } from '@/data/repositories';
 
 import { exclusive, type ServiceContext } from './context';
+import { syncReviewsTx } from './reviewSync';
 
 export function reconcile(db: Db, ctx: ServiceContext): Promise<{ ok: true }> {
   return exclusive(db, async (tx) => {
@@ -15,16 +16,14 @@ export function reconcile(db: Db, ctx: ServiceContext): Promise<{ ok: true }> {
 }
 
 /** The body of `reconcile`, for a service that holds the transaction. */
-export async function reconcileTx(
-  r: Repositories,
-  ctx: Pick<ServiceContext, 'today' | 'now'>,
-): Promise<void> {
+export async function reconcileTx(r: Repositories, ctx: ServiceContext): Promise<void> {
   const plan = await r.plans.current();
   // Ended plans are skipped entirely; a paused plan skips steps 1–3 (C-2).
   if (!plan || plan.status !== 'active') return;
 
-  // TODO(Slice 11): step 1, create pending Cycle Reviews for newly resolved cycles and run
-  // refreshReviews (§3.11, D-21); step 2, create or withdraw the Final Review (FR-3.9, FR-4.14).
+  // Steps 1–2: create the Cycle Reviews and the Final Review now due, then refresh or withdraw
+  // the pending ones (§3.11, D-21). The Final Review is created before step 3 can end the plan.
+  await syncReviewsTx(r, ctx, plan);
 
   // Step 3. A plan whose last day has passed with missed workouts stays active: Today offers to
   // push the rest back (FR-4.14), derived from the same `programState`.

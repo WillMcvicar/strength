@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { formatLoad, nextSetId, restsAfter, toDisplay, toKg } from '@/core';
+import { formatLoad, nextSetId, restsAfter, toKg } from '@/core';
 import {
   secondsBetween,
   successHaptic,
@@ -42,19 +42,19 @@ import {
   type SessionView,
 } from '@/features/session';
 import { Button } from '@/ui/components/Button';
-import { ConfirmSheet } from '@/ui/components/ConfirmSheet';
 import { EffortPicker } from '@/ui/components/EffortPicker';
 import { targetEffort } from '@/ui/components/ExerciseCard';
 import { InfoTip } from '@/ui/components/InfoTip';
 import { spokenLoad } from '@/ui/components/LoadText';
-import { MenuSheet, type MenuAction } from '@/ui/components/MenuSheet';
-import { NumberSheet } from '@/ui/components/NumberSheet';
 import { RestTimerBar } from '@/ui/components/RestTimerBar';
 import { RpePicker } from '@/ui/components/RpePicker';
+import {
+  EditSheet,
+  SessionMenus,
+  type Editing,
+  type SessionSheet,
+} from '@/ui/components/SessionSheets';
 import { SetRow } from '@/ui/components/SetRow';
-import { SkillPicker } from '@/ui/components/SkillPicker';
-import { StopwatchSheet } from '@/ui/components/StopwatchSheet';
-import { TextSheet } from '@/ui/components/TextSheet';
 import { TipCard } from '@/ui/components/TipCard';
 import { formatClock, spokenClock } from '@/ui/format';
 import { useReduceMotion } from '@/ui/motion';
@@ -62,18 +62,6 @@ import { spokenSetName } from '@/ui/setText';
 import { useColors } from '@/ui/theme';
 import { radius, spacing, touch } from '@/ui/tokens';
 import { useTypography } from '@/ui/typography';
-
-type Editing = { setId: string; field: 'load' | 'reps' | 'time'; thenTick?: boolean } | null;
-type Sheet =
-  | { kind: 'set'; setId: string }
-  | { kind: 'exercise'; exerciseId: string }
-  | { kind: 'close' }
-  | { kind: 'discard' }
-  | { kind: 'finish' }
-  | { kind: 'swap'; exerciseId: string }
-  | { kind: 'add' }
-  | { kind: 'note'; exerciseId: string }
-  | null;
 
 export default function SessionScreen() {
   const { id, edit } = useLocalSearchParams<{ id: string; edit?: string }>();
@@ -113,7 +101,7 @@ function Session({ session, pastEdit = false }: { session: SessionView; pastEdit
   const [awaitingRpe, setAwaitingRpe] = useState<ReadonlySet<string>>(new Set());
   const [optionalPicker, setOptionalPicker] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
-  const [sheet, setSheet] = useState<Sheet>(null);
+  const [sheet, setSheet] = useState<SessionSheet>(null);
   const [message, setMessage] = useState<string | null>(null);
   const scroll = useRef<ScrollView>(null);
   const exerciseY = useRef(new Map<string, number>());
@@ -450,7 +438,7 @@ function Session({ session, pastEdit = false }: { session: SessionView; pastEdit
         onSave={saveEdit}
         onClose={() => setEditing(null)}
       />
-      <Menus
+      <SessionMenus
         sheet={sheet}
         session={session}
         find={find}
@@ -467,267 +455,6 @@ function Session({ session, pastEdit = false }: { session: SessionView; pastEdit
   );
 }
 
-/** The load, reps or time editor for one set (FR-9.3). Loads are edited in the display unit. */
-function EditSheet({
-  editing,
-  session,
-  find,
-  onSave,
-  onClose,
-}: {
-  editing: Editing;
-  session: SessionView;
-  find: (setId: string) => { exercise: SessionExerciseView; set: SessionSetView } | undefined;
-  onSave: (value: number | null) => void;
-  onClose: () => void;
-}) {
-  const target = editing ? find(editing.setId) : undefined;
-  if (!editing || !target) return null;
-  const { exercise, set } = target;
-  const setName = spokenSetName(set.number, set).toLowerCase();
-  if (editing.field === 'load') {
-    return (
-      <NumberSheet
-        visible
-        title={`${exercise.name}, ${setName} load`}
-        value={
-          set.loadKg === null ? null : Math.round(toDisplay(set.loadKg, session.unit) * 100) / 100
-        }
-        suffix={session.unit}
-        step={exercise.increment}
-        allowNegative={exercise.exercise.trackingType === 'bodyweight_plus_load'}
-        note={set.isTopSet ? (exercise.lastTopSet ?? undefined) : undefined}
-        onDone={onSave}
-        onClose={onClose}
-      />
-    );
-  }
-  if (editing.field === 'time') {
-    return (
-      <StopwatchSheet
-        visible
-        title={`${exercise.name}, ${setName} time`}
-        value={set.timeSec}
-        onDone={onSave}
-        onClose={onClose}
-      />
-    );
-  }
-  return (
-    <NumberSheet
-      visible
-      title={`${exercise.name}, ${setName} reps`}
-      value={set.reps}
-      suffix="reps"
-      step={1}
-      integer
-      onDone={onSave}
-      onClose={onClose}
-    />
-  );
-}
-
-function Menus({
-  sheet,
-  session,
-  find,
-  needingRpe,
-  unfinished,
-  setSheet,
-  report,
-  onFinish,
-  onSaveAndExit,
-}: {
-  sheet: Sheet;
-  session: SessionView;
-  find: (setId: string) => { exercise: SessionExerciseView; set: SessionSetView } | undefined;
-  needingRpe: string[];
-  unfinished: number;
-  setSheet: (sheet: Sheet) => void;
-  report: (result: ActionResult) => boolean;
-  onFinish: () => void;
-  onSaveAndExit: () => void;
-}) {
-  const actions = useSessionActions(session.id);
-  const close = () => setSheet(null);
-  const exerciseOf = (id: string) => session.exercises.find((e) => e.id === id);
-
-  if (sheet?.kind === 'set') {
-    const target = find(sheet.setId);
-    if (!target) return null;
-    const { set, exercise } = target;
-    const items: MenuAction[] = [
-      {
-        label: set.isWarmup ? 'Mark as working set' : 'Mark as warm-up',
-        onPress: () => void actions.markWarmup(set.id, !set.isWarmup).then(report),
-      },
-      {
-        label: set.status === 'failed' ? 'Mark as not failed' : 'Mark as failed',
-        onPress: () => void actions.markFailed(set.id, set.status !== 'failed').then(report),
-      },
-      {
-        label: 'Delete set',
-        destructive: true,
-        onPress: () => void actions.deleteSet(set.id).then(report),
-      },
-    ];
-    return (
-      <MenuSheet
-        visible
-        title={`${exercise.name}, ${spokenSetName(set.number, set).toLowerCase()}`}
-        actions={items}
-        onClose={close}
-      />
-    );
-  }
-  if (sheet?.kind === 'exercise') {
-    const exercise = exerciseOf(sheet.exerciseId);
-    if (!exercise) return null;
-    return (
-      <MenuSheet
-        visible
-        title={exercise.name}
-        actions={[
-          {
-            label: 'Swap exercise',
-            onPress: () => setSheet({ kind: 'swap', exerciseId: exercise.id }),
-          },
-          {
-            label: exercise.notes ? 'Edit note' : 'Add note',
-            onPress: () => setSheet({ kind: 'note', exerciseId: exercise.id }),
-          },
-          {
-            label: 'Add warm-up set',
-            onPress: () => void actions.addSet(exercise.id, true).then(report),
-          },
-          ...(exercise.increase
-            ? [
-                {
-                  label: `Revert increase (${exercise.increase.amount})`,
-                  onPress: () => void actions.revertIncrease(exercise.id).then(report),
-                },
-              ]
-            : []),
-          {
-            label: 'View history',
-            onPress: () => {
-              close();
-              router.push(`/skill/${exercise.skillId}`);
-            },
-          },
-          {
-            label: 'Remove exercise',
-            destructive: true,
-            onPress: () => void actions.removeExercise(exercise.id).then(report),
-          },
-        ]}
-        onClose={close}
-      />
-    );
-  }
-  if (sheet?.kind === 'swap') {
-    const exercise = exerciseOf(sheet.exerciseId);
-    return (
-      <SkillPicker
-        visible
-        title={`Swap ${exercise?.name.toLowerCase() ?? 'exercise'} for…`}
-        onPick={(skillId) => {
-          close();
-          void actions.swapExercise(sheet.exerciseId, skillId).then(report);
-        }}
-        onClose={close}
-      />
-    );
-  }
-  if (sheet?.kind === 'add') {
-    return (
-      <SkillPicker
-        visible
-        title="Add an exercise"
-        onPick={(skillId) => {
-          close();
-          void actions.addExercise(skillId).then(report);
-        }}
-        onClose={close}
-      />
-    );
-  }
-  if (sheet?.kind === 'note') {
-    const exercise = exerciseOf(sheet.exerciseId);
-    if (!exercise) return null;
-    return (
-      <TextSheet
-        visible
-        title={`Note for ${exercise.name}`}
-        initial={exercise.notes ?? ''}
-        saveLabel="Save note"
-        onSave={(notes) => {
-          close();
-          void actions.exerciseNote(exercise.id, notes).then(report);
-        }}
-        onClose={close}
-      />
-    );
-  }
-  if (sheet?.kind === 'close') {
-    return (
-      <MenuSheet
-        visible
-        title="Leave this workout?"
-        closeLabel="Keep going"
-        actions={[
-          { label: 'Save and exit', onPress: onSaveAndExit },
-          {
-            label: 'Discard workout',
-            destructive: true,
-            onPress: () => setSheet({ kind: 'discard' }),
-          },
-        ]}
-        onClose={close}
-      />
-    );
-  }
-  if (sheet?.kind === 'discard') {
-    return (
-      <ConfirmSheet
-        visible
-        title="Discard this workout?"
-        message="Every set you logged in it will be deleted. The workout stays in your plan to do."
-        confirmLabel="Discard workout"
-        cancelLabel="Keep workout"
-        destructive
-        onConfirm={() => {
-          close();
-          void stopRest();
-          void actions.discard().then((result) => report(result) && router.back());
-        }}
-        onCancel={close}
-      />
-    );
-  }
-  if (sheet?.kind === 'finish') {
-    const parts = [
-      unfinished > 0
-        ? `${unfinished} ${unfinished === 1 ? 'set isn’t' : 'sets aren’t'} done.`
-        : null,
-      needingRpe.length > 0 ? `Still waiting for an RPE: ${needingRpe.join(', ')}.` : null,
-    ];
-    return (
-      <ConfirmSheet
-        visible
-        title="Finish anyway?"
-        message={parts.filter(Boolean).join(' ')}
-        confirmLabel="Finish workout"
-        cancelLabel="Keep going"
-        onConfirm={onFinish}
-        onCancel={close}
-      />
-    );
-  }
-  return null;
-}
-
-/** The session note and effort rating at the bottom of the list (FR-9.7). */
 /** Elapsed time in the header; it ticks on its own, so the list doesn't re-render (§7.6). */
 function ElapsedClock({ startedAt }: { startedAt: string }) {
   const c = useColors();

@@ -3,6 +3,7 @@
 //
 // The draft exists before Plan setup runs, so the setup screens and the estimate flow have a plan
 // id to write to (§8.1). `startPlan` turns it into an active plan.
+import { needsOneRm } from '@/core/builder';
 import type {
   CycleExercise,
   CycleSet,
@@ -28,9 +29,6 @@ export type CreatePlanFromTemplateResult = ServiceResult<
   CreatePlanFromTemplateError,
   { planId: string }
 >;
-
-/** The load types that need a 1RM before the plan can start (FR-3.3, DESIGN §4.4). */
-const NEEDS_ONE_RM = new Set(['percent_tm', 'top_set']);
 
 export function createPlanFromTemplate(
   db: Db,
@@ -86,15 +84,13 @@ export async function createPlanFromTemplateTx(
   for (const s of copy.slots) await r.blueprints.insertSlot(s);
 
   // Pre-fill each %-based skill with its current 1RM (FR-3.3). Setup can still change it.
-  const needsOneRm = new Set(
+  const percentBased = new Set(
     copy.exercises
-      .filter((e) =>
-        copy.sets.some((s) => s.cycleExerciseId === e.id && NEEDS_ONE_RM.has(s.loadType)),
-      )
+      .filter((e) => needsOneRm(copy.sets.filter((s) => s.cycleExerciseId === e.id)))
       .map((e) => e.skillId),
   );
-  const current = await r.oneRepMax.latestBySkill([...needsOneRm]);
-  for (const skillId of [...needsOneRm].sort()) {
+  const current = await r.oneRepMax.latestBySkill([...percentBased]);
+  for (const skillId of [...percentBased].sort()) {
     await r.plans.insertSkill({
       id: ctx.newId(),
       planId,

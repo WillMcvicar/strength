@@ -1,9 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useScheduleActions, useScheduleHistory } from '@/features/schedule';
 import {
   usePlanOverview,
   type OverviewCellView,
@@ -13,7 +11,6 @@ import {
 import { BackHeader } from '@/ui/components/BackHeader';
 import { phaseFills, PlanRibbon } from '@/ui/components/PlanRibbon';
 import { ProgressMeter } from '@/ui/components/ProgressMeter';
-import { ScheduleHistory } from '@/ui/components/ScheduleHistory';
 import { STATUS_LOOK, statusBorder } from '@/ui/components/StatusChip';
 import { spokenDay } from '@/ui/format';
 import { useColors } from '@/ui/theme';
@@ -22,8 +19,8 @@ import { useTypography } from '@/ui/typography';
 
 // The plan overview grid (FR-8.4, DESIGN §7.3): a row per plan week with its phase colour on the
 // left edge, deload and taper weeks labelled, and a cell per workout showing its status. A cell
-// opens Workout detail. The full progress meter sits on top (FR-8.3), and the schedule history with
-// Undo (FR-4.13) underneath, until Plan Detail (§7.9) arrives in Slice 12.
+// opens Workout detail. The full progress meter sits on top (FR-8.3). The 1RMs, schedule history
+// and End plan are on Plan Detail (§7.9).
 export default function PlanOverviewScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const view = usePlanOverview(id);
@@ -46,10 +43,10 @@ export default function PlanOverviewScreen() {
       </SafeAreaView>
     );
   }
-  return <Overview planId={id} overview={overview} />;
+  return <Overview overview={overview} />;
 }
 
-function Overview({ planId, overview }: { planId: string; overview: PlanOverviewView }) {
+function Overview({ overview }: { overview: PlanOverviewView }) {
   const c = useColors();
   const fills = phaseFills(overview.ribbon);
   return (
@@ -72,27 +69,8 @@ function Overview({ planId, overview }: { planId: string; overview: PlanOverview
             );
           })}
         </View>
-        <History planId={planId} />
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-function History({ planId }: { planId: string }) {
-  const history = useScheduleHistory(planId);
-  const { undo, busy } = useScheduleActions();
-  const [error, setError] = useState<string | null>(null);
-  if (history.status !== 'ready') return null;
-  return (
-    <ScheduleHistory
-      rows={history.rows}
-      busy={busy}
-      error={error}
-      onUndo={(changeId) => {
-        setError(null);
-        void undo(changeId).then((outcome) => setError(outcome.ok ? null : outcome.message));
-      }}
-    />
   );
 }
 

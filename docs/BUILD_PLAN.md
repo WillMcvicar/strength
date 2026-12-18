@@ -26,8 +26,8 @@ can be checked. Its "Done when" check must pass before the next slice starts.
 | 8 | Double progression | **Done** |
 | 9 | Week and progress | **Done** |
 | 10 | Missed workouts and schedule changes | **Done** |
-| 11 | Cycle Review and Final Review | |
-| 12 | Plan builder | |
+| 11 | Cycle Review and Final Review | **Done** |
+| 12 | Plan builder | **Done** |
 | 13 | Skill Library | |
 | 14 | Settings and data safety | |
 | 15 | Release hardening and v1.0 | |
@@ -223,6 +223,26 @@ choice when a review is pending).
 - Ending a plan early sits here rather than in Slice 10 because it has to handle pending reviews.
 - **Done when:** a 2-week cycle finishes, the review opens, and "Increase all" moves cycle 3's loads
   and writes one history row.
+- **Built:** AC-14, AC-14b, AC-14c, AC-16, AC-17, AC-20, AC-24–27, AC-49, AC-50, AC-61–63, AC-65,
+  AC-66, AC-68 and AC-72 have tests, from the core rules through the services to the screens. The
+  "Done when" check also runs through the real screens in the gym sim (`sam.test.tsx`: cycle 2's
+  last workout, Done, the review, "Increase all", then cycle 3's squat at 140 lb, up from 135).
+- **Decided while building** (recorded as D-47, with SRS 1.7):
+  - The Final Review's "N of M sessions" counts the whole program.
+  - Ending a plan, or starting another, is refused while one of its workouts is in progress.
+  - The primary button reads "Increase all" while every item is at its default; once an item is
+    kept or edited it reads "Confirm 1RMs" and confirms what is shown.
+  - The 1RM section and End plan sit on the plan overview until Plan Detail (Slice 12). Editing a
+    running plan's 1RMs before its first workout (FR-3.3b) comes with Plan Detail.
+  - Finish plan, and the session summary's Done after a cycle's last workout, open the oldest
+    pending review (D-6).
+  - Today's banner shows the running plan's reviews only. A finished plan's waiting Final Review
+    shows while no plan runs; once another plan starts it stays pending but hidden.
+  - The End plan sheet says "Workouts from today on will be marked as not done": §7.9 says
+    "after today", but today's open workout becomes not done too (§3.7).
+  - A fixed rule given in one unit only applies in both (C-8).
+  - A percentage or fixed suggestion that rounds back to the current 1RM suggests one increment
+    more (FR-3.5, AC-72), so a light lift on a small percentage still progresses.
 
 ---
 
@@ -238,6 +258,27 @@ the load table.
 
 - **IDs:** FR-1.7, FR-2.4, FR-2.6, FR-2.7, FR-2.9, FR-2.12 (insertion), FR-2.15 (editing). D-23,
   C-5. AC-30, AC-53.
+- **Built:** AC-30 and AC-53 have service tests, and the builder's rules (`src/core/builder.ts`) and
+  after-start slot edits (`src/core/schedule/edits.ts`) have full coverage. The gym sim builds a
+  plan through the real screens (`test/app/builder.test.tsx`): Lower (squat 4 × 5 @ 80% after a
+  top set, then curls) and Upper (bench), a schedule copied to Week B, a deload after week 6, then
+  setup, start, a 1RM change on Plan Detail, and a Saturday added after the start.
+- **Decided while building** (recorded as D-48, with SRS 1.8):
+  - A new plan gets the estimated rule with a +2.5% fallback; each %-based lift's rule can differ
+    from the phase's ("Same as phase").
+  - The deload sheet edits length, sets %, load % and RPE cap. A new sets % or RPE cap rebuilds
+    the deload's workouts after a warning; load % applies directly.
+  - "Remove deload" in a draft joins the weeks either side of it back into one phase (FR-2.12).
+  - After start, switching a day's workout switches its workouts still to do from today.
+  - Any plan can be deleted, keeping its history and PRs, except while one of its workouts is in
+    progress (new FR-4.16). Plan Detail offers it, and so does a draft's builder.
+  - Plan setup has "Edit plan"; the builder's Save returns there. Drafts in My plans open the
+    builder.
+  - Phase length, cycle length, deload settings and weekdays change only in a draft. Rules and
+    TM % lock at the first logged workout.
+  - A workout taken off its last day, but used by done or missed workouts, is kept and listed as
+    "Not on any day" so it can go back on a day.
+  - The skill picker's filters come with Slice 13.
 
 ### Slice 13 — Skill Library
 

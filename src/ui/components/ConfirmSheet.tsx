@@ -1,5 +1,6 @@
 // ConfirmSheet (DESIGN §6.5): a confirmation that states the consequence plainly, e.g. "4 sets
-// aren't done. Finish anyway?", with a button that says what happens.
+// aren't done. Finish anyway?", with a button that says what happens. An `alternative` adds a
+// second way on, e.g. the End plan sheet's "Review now" / "End without reviewing" (§7.9).
 import { Modal, Text, View } from 'react-native';
 
 import { useReduceMotion } from '../motion';
@@ -15,6 +16,7 @@ export interface ConfirmSheetProps {
   confirmLabel: string;
   cancelLabel?: string;
   destructive?: boolean;
+  alternative?: { label: string; onPress: () => void; destructive?: boolean };
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -26,6 +28,7 @@ export function ConfirmSheet({
   confirmLabel,
   cancelLabel = 'Cancel',
   destructive = false,
+  alternative,
   onConfirm,
   onCancel,
 }: ConfirmSheetProps) {
@@ -54,6 +57,13 @@ export function ConfirmSheet({
             variant={destructive ? 'destructive' : 'primary'}
             onPress={onConfirm}
           />
+          {alternative && (
+            <Button
+              label={alternative.label}
+              variant={alternative.destructive ? 'destructive' : 'secondary'}
+              onPress={alternative.onPress}
+            />
+          )}
           <Button label={cancelLabel} variant="secondary" onPress={onCancel} />
         </View>
       </View>

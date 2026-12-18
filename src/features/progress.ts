@@ -4,6 +4,7 @@
 import {
   currentBests,
   headlinePr,
+  incrementFor,
   type LocalDate,
   type OneRepMaxHistory,
   type PersonalRecord,
@@ -84,6 +85,12 @@ export interface ExerciseDetailView {
   prs: PrView[];
   oneRmHistory: OneRmHistoryItemView[];
   recent: RecentSessionView[];
+  /** The latest 1RM, which the next plan pre-fills (FR-3.3). */
+  currentOneRmKg: number | null;
+  /** FR-3.11: a 1RM can be set by hand only while no plan is running. */
+  canUpdateOneRm: boolean;
+  /** The skill's weight increment in the display unit, for the Update 1RM sheet's step. */
+  increment: number;
 }
 
 export type ExerciseDetailScreenView =
@@ -106,11 +113,13 @@ export async function readExerciseDetail(
   const r = repositories(db);
   const skill = await r.skills.get(skillId);
   if (!skill) return null;
-  const [settings, records, oneRms, recent] = await Promise.all([
+  const [settings, records, oneRms, recent, latest, running] = await Promise.all([
     r.settings.get(),
     r.prs.bySkills([skillId]),
     r.oneRepMax.bySkill(skillId),
     r.sessions.completedWithSkill(skillId, RECENT_SESSIONS),
+    r.oneRepMax.latestBySkill([skillId]),
+    r.plans.current(),
   ]);
   const bests = currentBests(records);
   const days = await r.sessions.localDates(sessionIdsOf(bests));
@@ -127,6 +136,9 @@ export async function readExerciseDetail(
       note: row.note,
     })),
     recent: recent.map((s) => ({ id: s.id, name: s.name, localDate: s.localDate })),
+    currentOneRmKg: latest.get(skillId)?.oneRmKg ?? null,
+    canUpdateOneRm: running === null && skill.trackingType === 'weight_reps',
+    increment: incrementFor(skill, settings, settings.unit),
   };
 }
 

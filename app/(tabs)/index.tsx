@@ -1,44 +1,45 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { takeLaunchReopen } from '@/features/launch';
+import { usePendingReview } from '@/features/reviews';
 import { useSamplePlan } from '@/features/samplePlan';
 import { useScheduleActions } from '@/features/schedule';
 import {
   useStartWorkout,
   useToday,
   type InProgressView,
-  type TodayCardView,
   type TodayPlanView,
 } from '@/features/today';
+import { Banner } from '@/ui/components/Banner';
 import { BottomBar } from '@/ui/components/BottomBar';
 import { Button } from '@/ui/components/Button';
 import { EmptyState } from '@/ui/components/EmptyState';
-import { ExerciseCard } from '@/ui/components/ExerciseCard';
 import { MenuSheet } from '@/ui/components/MenuSheet';
 import { MissedCard } from '@/ui/components/MissedCard';
 import { PlanRibbon } from '@/ui/components/PlanRibbon';
-import { PrList } from '@/ui/components/PrList';
 import { ProgressMeter } from '@/ui/components/ProgressMeter';
 import { ScheduleSheets, type ScheduleRequest } from '@/ui/components/ScheduleSheets';
-import { StatusChip } from '@/ui/components/StatusChip';
+import { MainCard } from '@/ui/components/TodayCard';
 import { WeekStrip } from '@/ui/components/WeekStrip';
-import { formatDay, formatSetCount, formatTime, formatVolume, spokenDay } from '@/ui/format';
+import { formatTime } from '@/ui/format';
 import { useColors } from '@/ui/theme';
-import { radius, spacing, touch } from '@/ui/tokens';
+import { radius, spacing } from '@/ui/tokens';
 import { useTypography } from '@/ui/typography';
 
 // Today (FR-7, DESIGN §7.2): one main card, chosen by `todayCard` in src/core, under the plan
 // ribbon and progress meter. Missed workouts get a card above it (FR-7.6, C-14), and today's
-// workout a ⋯ menu to move, skip or push the rest back. Banners (reviews, backups) arrive with
-// the slices that build them.
+// workout a ⋯ menu to move, skip or push the rest back. A pending review's banner sits above
+// them (FR-7.2a); the backup reminder's arrives with Slice 14.
 
 export default function TodayScreen() {
   const c = useColors();
   const type = useTypography();
   const view = useToday();
+  const pending = usePendingReview();
+  const reviewId = pending.status === 'ready' && pending.review ? pending.review.reviewId : null;
   const { start, startAdHoc, starting } = useStartWorkout();
   const schedule = useScheduleActions();
   const [message, setMessage] = useState<string | null>(null);
@@ -86,6 +87,17 @@ export default function TodayScreen() {
           Today
         </Text>
         {plan && <PlanSummary plan={plan} />}
+        {pending.status === 'ready' && pending.review && (
+          <Banner
+            tone="attention"
+            icon="⚑"
+            message={pending.review.message}
+            action={{
+              label: 'Review',
+              onPress: () => router.push(`/review/${pending.review!.reviewId}`),
+            }}
+          />
+        )}
         {message && (
           <Text accessibilityRole="alert" style={[type.body, { color: c.plateRedText }]}>
             {message}
@@ -107,6 +119,7 @@ export default function TodayScreen() {
           <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.line }]}>
             {ended && card.kind === 'rest' && missed[0] ? (
               <EndedCard
+                onFinish={reviewId ? () => router.push(`/review/${reviewId}`) : null}
                 onPushBack={() =>
                   setRequest({ kind: 'shift', workoutId: missed[0]!.workoutId, direction: 'back' })
                 }
@@ -168,8 +181,17 @@ export default function TodayScreen() {
   );
 }
 
-/** FR-4.14, §7.2: the plan's last day has passed with workouts missed. */
-function EndedCard({ onPushBack }: { onPushBack: () => void }) {
+/**
+ * FR-4.14, §7.2: the plan's last day has passed with workouts missed. Finish plan opens the
+ * oldest pending review, which leads on to the Final Review (D-6).
+ */
+function EndedCard({
+  onFinish,
+  onPushBack,
+}: {
+  onFinish: (() => void) | null;
+  onPushBack: () => void;
+}) {
   const c = useColors();
   const type = useTypography();
   return (
@@ -180,6 +202,7 @@ function EndedCard({ onPushBack }: { onPushBack: () => void }) {
       <Text style={[type.body, { color: c.inkMuted }]}>
         Push the rest back to do the workouts you missed.
       </Text>
+      {onFinish && <Button label="Finish plan" onPress={onFinish} />}
       <Button label="Push rest back" variant="secondary" onPress={onPushBack} />
     </View>
   );
@@ -205,123 +228,13 @@ function PlanSummary({ plan }: { plan: TodayPlanView }) {
   const type = useTypography();
   return (
     <View style={styles.summary}>
-      <PlanRibbon phases={plan.ribbon} currentWeek={plan.currentWeek} />
+      <PlanRibbon
+        phases={plan.ribbon}
+        currentWeek={plan.currentWeek}
+        onPress={() => router.push(`/plan/${plan.planId}`)}
+      />
       <Text style={[type.label, { color: c.ink }]}>{plan.header}</Text>
       <ProgressMeter progress={plan.progress} />
-    </View>
-  );
-}
-
-function MainCard({
-  card,
-  unit,
-  onMenu,
-}: {
-  card: Exclude<TodayCardView, { kind: 'no_plan' }>;
-  unit: 'kg' | 'lb';
-  onMenu: () => void;
-}) {
-  const c = useColors();
-  const type = useTypography();
-
-  if (card.kind === 'rest') {
-    return (
-      <View style={styles.cardBody}>
-        <Text accessibilityRole="header" style={[type.title, { color: c.ink }]}>
-          Rest day
-        </Text>
-        {card.next ? (
-          <Text
-            accessibilityLabel={`Next: ${card.next.name}, ${spokenDay(card.next.date)}`}
-            style={[type.body, { color: c.inkMuted }]}
-          >
-            Next: {card.next.name}, {formatDay(card.next.date)}
-          </Text>
-        ) : (
-          <Text style={[type.body, { color: c.inkMuted }]}>No more workouts in this plan.</Text>
-        )}
-      </View>
-    );
-  }
-
-  if (card.kind === 'completed') return <CompletedCard card={card} unit={unit} />;
-
-  return (
-    <View style={styles.cardBody}>
-      <View style={styles.titleRow}>
-        <Text accessibilityRole="header" style={[type.title, styles.title, { color: c.ink }]}>
-          {card.name}
-        </Text>
-        {card.kind === 'workout' && (
-          <Text
-            accessibilityLabel={`About ${card.durationMin} minutes`}
-            style={[type.label, { color: c.inkMuted }]}
-          >
-            ~{card.durationMin} min
-          </Text>
-        )}
-        {card.kind === 'in_progress' && <StatusChip status="in_progress" />}
-        {card.kind === 'workout' && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`More for ${card.name}`}
-            onPress={onMenu}
-            style={styles.more}
-          >
-            <Text style={[type.title, { color: c.ink }]}>⋯</Text>
-          </Pressable>
-        )}
-      </View>
-      {card.rows.map((row) => (
-        <ExerciseCard
-          key={row.exerciseId}
-          name={row.name}
-          groups={row.groups}
-          unit={unit}
-          inSuperset={row.inSuperset}
-        />
-      ))}
-    </View>
-  );
-}
-
-/** FR-7.5, §7.2: the finished workout's figures and PR chips, opening to its detail. */
-function CompletedCard({
-  card,
-  unit,
-}: {
-  card: Extract<TodayCardView, { kind: 'completed' }>;
-  unit: 'kg' | 'lb';
-}) {
-  const c = useColors();
-  const type = useTypography();
-  const done = card.session;
-  const volume = done ? formatVolume(done.volumeKg, unit) : null;
-  const sets = done ? formatSetCount(done.setsCompleted) : '';
-  return (
-    <View style={styles.cardBody}>
-      <View style={styles.titleRow}>
-        <Text accessibilityRole="header" style={[type.title, styles.title, { color: c.ink }]}>
-          {card.name}
-        </Text>
-        <StatusChip status="completed" />
-      </View>
-      {done && volume && (
-        <>
-          <Text
-            accessibilityLabel={`${done.durationMin} minutes, ${sets}, ${volume.spoken} lifted`}
-            style={[type.body, { color: c.ink }]}
-          >
-            {done.durationMin} min · {sets} · {volume.shown}
-          </Text>
-          <PrList prs={done.prs} unit={unit} />
-          <Button
-            label="View session"
-            variant="secondary"
-            onPress={() => router.push(`/history/${done.sessionId}`)}
-          />
-        </>
-      )}
     </View>
   );
 }
@@ -357,12 +270,4 @@ const styles = StyleSheet.create({
   summary: { gap: spacing.sm },
   card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.card, gap: spacing.md },
   cardBody: { gap: spacing.sm },
-  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  title: { flexGrow: 1, flexShrink: 1 },
-  more: {
-    minWidth: touch.min,
-    minHeight: touch.min,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });

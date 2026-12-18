@@ -60,6 +60,8 @@ export type TodayCardView =
   | { kind: 'rest'; next: { name: string; date: LocalDate } | null };
 
 export interface TodayPlanView {
+  /** The ribbon opens Plan Detail (§7.9). */
+  planId: string;
   /** "Strength · Cycle 4 · Week 9 of 13" (FR-7.2). */
   header: string;
   ribbon: { name: string; type: PhaseType; weeks: number }[];
@@ -149,6 +151,7 @@ async function readToday(
   const position = weekPosition(phases, planProgress.currentWeek);
 
   const planView: TodayPlanView = {
+    planId: plan.id,
     header: positionLabel(position),
     ribbon: phases.map((p) => ({ name: p.name, type: p.type, weeks: p.lengthWeeks })),
     currentWeek: planProgress.currentWeek,

@@ -20,7 +20,7 @@ week, read every screen as a text dump, and noted what got in the way.
 ### Fixed
 
 Items 1–8 changed the design, through `/spec-change` (**D-45**, DESIGN 0.24, SRS 1.6). Items 9
-and 10 were code that didn't yet match the design.
+and 10 were code that didn't yet match the design. Item 11 was built in Slice 10 (**D-46**).
 
 | # | Finding | Who | Change | Tests |
 |---|---|---|---|---|
@@ -34,12 +34,12 @@ and 10 were code that didn't yet match the design.
 | 8 | Setup asked a beginner for 1RMs they had never tested, with no word that a guess is fine. | Sam | "Not sure? A cautious guess is fine. You can change it until you log your first workout, and at each cycle review." (D-45 (8), §7.5). Estimating in the first session instead is SRS Open Question 3 (OQ-4). | `test/app/planSetup.test.tsx` |
 | 9 | Every "+ Add set" read the same to a screen reader. | Priya | It reads "Add a set to Walking lunge" (D-41 (3)). | `test/app/session.test.tsx` |
 | 10 | The exercise ⋯ menu had no "View history". | Will | Added; it opens the skill's page (§7.6). | `test/app/session.test.tsx` |
+| 11 | Missed workouts could only be looked at, not done, moved or skipped. Will missed two in week 1. | Will | Today's missed card offers "Do now and push the rest back", "Move this one only" and "Skip" (FR-7.6, D-46). | `src/core/schedule/shift.test.ts`, `src/services/schedule.test.ts`, `src/features/today.test.tsx`, `test/app/today.test.tsx` |
 
 ### Not fixed yet
 
 | Finding | Who | Where it belongs |
 |---|---|---|
-| Missed workouts can only be looked at, not done, moved or skipped. Will missed two in week 1. This is the gap a real lifter would hit first. | Will | Slice 10 (FR-7.6). |
 | The estimate's guidance says "try again", but step 3 has only Cancel. Trying again means starting over from the safety step. | Sam | §7.5 polish: a "Change the weight" button back to step 2. |
 | The estimate set isn't saved as an ad-hoc "1RM estimate" session (FR-3.3a step 5; `TODO(Slice 6)` in `src/services/recordEstimatedOneRm.ts`). | Sam | A known gap, before v1.0. |
 | Today shows the week twice: "Block 1 · Cycle 1 · Week 1 of 12", then "Week 1 of 12" above the meter. | all three | §7.2 polish. |

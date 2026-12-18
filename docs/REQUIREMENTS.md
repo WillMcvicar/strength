@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Document version** | 1.6 (Gym-test open question) |
-| **Date** | 17 December 2026 |
+| **Document version** | 1.8 (Plan builder) |
+| **Date** | 18 December 2026 |
 | **Status** | Approved for the design phase |
 | **Platform** | iOS + Android (React Native, Expo) |
 | **Licence** | MIT (open source) |
@@ -160,7 +160,7 @@ The app goes beyond the Notion version by letting the user choose from plan temp
     - no AMRAP flag
     - Top sets are only available for skills that can be %-based (FR-1.9). Sets after a top set in the same exercise are usually **back-off sets**: normal %-of-TM sets.
 
-  **Program length** is the sum of the phase lengths (1–52 weeks in total). A new plan starts as a single 12-week phase.
+  **Program length** is the sum of the phase lengths (1–52 weeks in total). A new plan starts as a single 12-week training phase with 2-week cycles. Its suggested increases are estimated from top sets, with a +2.5% fallback (FR-3.5).
 - **FR-2.5** **Cycle repetition:** within each phase, the user builds only the weeks of one cycle. The app repeats that cycle until the phase length is filled. Depending on the phase's review mode, cycles end with a **Cycle Review** (FR-3.8).
   - For example, a 12-week phase with a 2-week cycle gives 6 cycles.
   - If the phase length isn't a multiple of the cycle length, the final cycle is partial (e.g. 13 weeks gives 6 full cycles plus week A of cycle 7). The builder shows a notice when this happens.
@@ -193,6 +193,7 @@ The app goes beyond the Notion version by letting the user choose from plan temp
   - **Adding one:** the user can insert a deload phase (1–2 weeks, default 1) between phases or **inside** a training phase at a week boundary. Inserting inside a phase splits it into the original part and a continuation (FR-2.11).
     - **Active plans:** in v1.0, a deload can only be inserted while the plan is a draft. Inserting one into an active plan shifts later workouts and renumbers weeks (FR-4.9), so it arrives in v1.1 together with "Deload now" (FR-4.6a).
     - **Placement:** a deload must directly follow a training week, and can't sit directly before another deload. To rest longer, the user lengthens the existing deload (up to 2 weeks) instead.
+  - **Removing one:** while the plan is a draft, the user can remove a deload. A continuation right after it joins the part before it again, so 6 weeks, a deload and 6 more weeks become one 12-week phase.
   - **Generated content:** the app builds it from the workouts scheduled in the preceding training phase's first cycle week. It copies them as the deload's own workouts, on the same weekdays, with these defaults (all editable):
     - **weekdays follow the training days:** each copied workout stays linked to the appearance it was copied from, and takes that appearance's weekday when the user sets training days at plan start (FR-4.2). The user sets training days once, and the deload trains on the same days.
     - **volume factor** 50% of the **working sets**: sets are rounded up, with a minimum of 1 per skill. Warm-up sets are kept unchanged.
@@ -260,6 +261,7 @@ The app goes beyond the Notion version by letting the user choose from plan temp
     - **Fixed:** suggested 1RM = current 1RM + a fixed increment (set per unit, e.g. +5 kg / +10 lb)
     - **None:** no increase is suggested (e.g. a taper phase)
   - **Rounding:** see FR-3.6.
+  - **At least one increment:** if a percentage or fixed suggestion (including a fallback) rounds back to the current 1RM, the suggestion is the current 1RM plus one load increment instead. Otherwise a light lift on a small percentage would never progress: 40 kg × 1.025 = 41, which rounds to 40 (AC-72).
 - **FR-3.6** **Rounding:** prescribed loads and suggested 1RMs are rounded to the nearest load increment **in the user's display unit** (FR-1.6), with ties rounded down.
   - An lb user sees clean lb numbers (e.g. 185 lb), never converted values like 83.9 kg → 185.0 lb.
   - The rounded display value is converted to kg for storage without further rounding.
@@ -383,6 +385,9 @@ The app goes beyond the Notion version by letting the user choose from plan temp
   - **No Final Review** is created. The user can still update 1RMs afterwards (FR-3.11).
   - The plan is marked `abandoned`, and a Program Summary covers the sessions up to the end date.
   - **Remaining workouts:** open workouts dated before the end date stay `missed`. Later ones show as "Not done (plan ended)" and don't count towards adherence.
+- **FR-4.16** **Deleting a plan:** the user can delete any plan (a draft, a running plan or an ended one) after a confirmation: "Delete Beginner Strength? Your history and PRs are kept."
+  - Its sessions, PRs and 1RM history are kept (§4).
+  - It is refused while one of the plan's workouts is in progress.
 
 ### FR-5 First-Launch Disclaimer
 - **FR-5.1** **First launch only:** a health and safety disclaimer is shown **on the very first app launch only**, before onboarding. It covers:
@@ -657,7 +662,7 @@ Settings (singleton)
    - set prescription (load type, reps, target RPE)
    - weekly volume panel (FR-2.13)
    - 1RMs, TM % and suggested-increase rules
-7a. **Plan Detail**, showing the 1RM/TM and load table, schedule history, and the shift/move/re-pin/change-length actions
+7a. **Plan Detail**, showing the 1RM/TM and load table, schedule history, the shift/move/re-pin/change-length actions, and End plan and Delete plan
 7b. **Cycle Review**: a congratulations message, completion stats, suggested 1RM/TM increases, and the confirm/edit/keep actions
 7c. **Final Review and Program Summary**, showing adherence, PRs and 1RM changes across the program
 8. **Progress** (tab): PR board, exercise detail with chart
@@ -1090,6 +1095,9 @@ Suggested bottom tabs: **Today · Week · Plans · Progress · More** (More hold
   - **Then** its row reads "Work up to 1–3 @ RPE 8"
   - **Given** a set with no target RPE
   - **Then** no RPE is shown
+- **AC-72 A rule smaller than one increment**
+  - **Given** an overhead press 1RM of 40 kg, a +2.5% rule and a 2.5 kg increment
+  - **Then** 40 × 1.025 = 41 would round back to 40 kg, so the review suggests 42.5 kg (one increment more), labelled "+2.5% rule"
 
 ---
 
@@ -1184,7 +1192,7 @@ Each release is shippable on its own. Build only what is tagged for the current 
   - The full multi-phase builder comes in v1.1.
 - **Templates:** Beginner Strength and Beginner Hypertrophy (each a training phase with a deload and a continuation)
 - **Scheduling:**
-  - FR-4.1–4.7 (except FR-4.6a), FR-4.9 and FR-4.11–4.15
+  - FR-4.1–4.7 (except FR-4.6a), FR-4.9 and FR-4.11–4.16
   - This includes shift and pull with validation in both directions, single moves with the same-day warning, and undo. "Deload now" (FR-4.6a) is not included.
   - In v1.0, starting a new plan ends the current one.
 - **Screens:** FR-7 (Today) and FR-8 (Week and Progress)
@@ -1197,7 +1205,7 @@ Each release is shippable on its own. Build only what is tagged for the current 
   - FR-3.9 (Final Review without Test Day)
   - FR-3.10–3.12 and FR-3.14–3.15
 - **Engineering:** all NFRs
-- **Acceptance tests:** AC-1 to AC-12, AC-14 to AC-17, AC-19, AC-20, AC-23 to AC-31, AC-35 to AC-45, AC-47 to AC-51, AC-53 to AC-57, AC-60 to AC-66, AC-68 to AC-71
+- **Acceptance tests:** AC-1 to AC-12, AC-14 to AC-17, AC-19, AC-20, AC-23 to AC-31, AC-35 to AC-45, AC-47 to AC-51, AC-53 to AC-57, AC-60 to AC-66, AC-68 to AC-72
 
 ### v1.1 — Periodisation
 **Goal:** support real blocks and peaking.
@@ -1270,3 +1278,5 @@ See §8 Future Considerations.
 | | | • New acceptance criterion AC-70; release plan updated |
 | 1.5 | 22 Sep 2026 | Today shows RPE targets (design decision D-36): FR-7.2 lists each exercise's target RPE, and a top set reads "Work up to … @ RPE …". New acceptance criterion AC-71 (v1.0). |
 | 1.6 | 17 Dec 2026 | Gym-test findings (design decision D-45): Open Question 3 added, on estimating a 1RM in the first session instead of at plan setup (§9). No requirement or acceptance-criterion changes. |
+| 1.7 | 17 Dec 2026 | Cycle Review details (design decision D-47): FR-3.5 suggests at least one load increment when a percentage or fixed rule would round back to the current 1RM. New acceptance criterion AC-72 (v1.0). |
+| 1.8 | 18 Dec 2026 | Plan builder (design decision D-48): FR-2.4 gives a new plan the estimated rule with a +2.5% fallback; FR-2.12 lets a draft's deload be removed; new FR-4.16 deletes any plan, keeping its history and PRs (v1.0). No acceptance-criterion changes. |

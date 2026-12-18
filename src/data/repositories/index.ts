@@ -10,6 +10,7 @@ import { oneRepMaxRepository } from './oneRepMax';
 import { personalRecordRepository } from './personalRecords';
 import { plannedWorkoutRepository } from './plannedWorkouts';
 import { planRepository } from './plans';
+import { reviewRepository } from './reviews';
 import { scheduleChangeRepository } from './scheduleChanges';
 import { sessionRepository } from './sessions';
 import { settingsRepository } from './settings';
@@ -31,11 +32,13 @@ export function repositories(db: Db) {
     sessions: sessionRepository(o),
     prs: personalRecordRepository(o),
     progression: doubleProgressionRepository(o),
+    reviews: reviewRepository(o),
   };
 }
 
 export type Repositories = ReturnType<typeof repositories>;
 export type { Blueprint, BlueprintExercise, BlueprintWorkout } from './blueprints';
 export type { ProgressionRow } from './doubleProgression';
+export type { CycleReviewItemPatch, CycleReviewPatch } from './reviews';
 export type { LoggedExercise, SessionExercisePatch, SessionPatch, SetLogPatch } from './sessions';
 export type { SkillSearch } from './skills';

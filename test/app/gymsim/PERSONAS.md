@@ -15,6 +15,10 @@ walkthrough as Markdown, with a text dump of every screen they look at.
   the deadlift.
 - Stresses: onboarding, plan setup, the estimate flow, the keypad, first-time loads on
   accessories, tips, and ticking a set before entering its weight.
+- Later, at the end of cycle 1, he leaves the review for later, then keeps everything. At the end
+  of cycle 2 he takes "Increase all" straight from the workout summary.
+- Stresses: the review banner, the first-review tip, pound rules (C-8), the summary leading into
+  the review, and cycle 3's loads.
 
 ## Will, an intermediate lifter (`will.test.tsx`)
 

@@ -1,14 +1,16 @@
-// Start a draft plan (DESIGN §8.1, FR-4.2, FR-4.3). This slice covers steps 2, 4 and 6: pin the
-// slots, set the start date, generate the schedule and make the plan active.
+// Start a draft plan (DESIGN §8.1, FR-4.1–4.3): end the running plan if the user confirmed it,
+// pin the slots, set the start date and starting 1RMs, generate the schedule and make it active.
 import { NEW_PROGRESSION } from '@/core/doubleProgression';
 import { isLocalDate } from '@/core/dates';
 import { generatePlannedWorkouts } from '@/core/schedule/generate';
-import type { LocalDate, Phase } from '@/core/types';
+import type { LocalDate } from '@/core/types';
 import type { Db } from '@/data/db';
 import { repositories } from '@/data/repositories';
 
 import { exclusive, type ServiceContext, type ServiceResult } from './context';
 import { isTracked } from './doubleProgression';
+import { endPlanTx } from './endPlan';
+import { percentBasedSkills } from './planSkills';
 import { reconcileTx } from './reconcile';
 
 export interface StartPlanInput {
@@ -25,12 +27,18 @@ export interface StartPlanInput {
    * pre-filled with. Every %-based skill needs one before the plan can become active.
    */
   oneRms?: Readonly<Record<string, number>>;
+  /**
+   * The user confirmed ending the running plan (FR-4.1, §8.1 step 1). Its pending reviews are
+   * discarded: the screen offers to complete them first (FR-4.15).
+   */
+  endCurrent?: boolean;
 }
 
 export type StartPlanError =
   | 'not_found'
   | 'not_draft'
   | 'plan_already_current'
+  | 'session_in_progress'
   | 'bad_date'
   | 'bad_pin'
   | 'bad_one_rm'
@@ -58,9 +66,13 @@ export async function startPlanTx(
   const plan = await r.plans.get(input.planId);
   if (!plan) return { ok: false, reason: 'not_found' };
   if (plan.status !== 'draft') return { ok: false, reason: 'not_draft' };
-  // TODO(end-plan slice): §8.1 step 1 ends the current plan once the user confirms (FR-4.1,
-  // §8.6). Until endPlan exists, starting a second plan is refused.
-  if (await r.plans.current()) return { ok: false, reason: 'plan_already_current' };
+  // Step 1 is checked here and done just before the first write: a running plan ends only once
+  // the user has confirmed it, and not while one of its workouts is in progress (FR-4.1, §8.6).
+  const running = await r.plans.current();
+  if (running && !input.endCurrent) return { ok: false, reason: 'plan_already_current' };
+  if (running && (await r.sessions.inProgress())?.planId === running.id) {
+    return { ok: false, reason: 'session_in_progress' };
+  }
 
   // Step 2: pin the slots. Everything is validated and generated before the first write.
   // Two workouts pinned to one day are allowed here: setup warns about it (DESIGN §7.5).
@@ -100,6 +112,11 @@ export async function startPlanTx(
     const kg = entered[skillId] ?? stored.get(skillId)?.startingOneRmKg ?? null;
     if (kg === null) return { ok: false, reason: 'missing_one_rm' };
     setup.set(skillId, kg);
+  }
+
+  if (running) {
+    const ended = await endPlanTx(r, running.id, ctx);
+    if (!ended.ok) throw new Error(`Couldn't end the running plan: ${ended.reason}`);
   }
 
   for (const s of pinned) {
@@ -170,23 +187,4 @@ export async function startPlanTx(
   await reconcileTx(r, ctx); // §2.5
 
   return { ok: true, plannedCount: planned.length };
-}
-
-/** The skills whose loads come from a training max, so a 1RM is required (FR-3.2, FR-3.3). */
-async function percentBasedSkills(
-  r: ReturnType<typeof repositories>,
-  phases: readonly Phase[],
-): Promise<Set<string>> {
-  const skills = new Set<string>();
-  for (const phase of phases) {
-    const blueprint = await r.blueprints.loadBlueprint(phase.id);
-    for (const w of blueprint?.workouts ?? []) {
-      for (const e of w.exercises) {
-        if (e.sets.some((s) => s.loadType === 'percent_tm' || s.loadType === 'top_set')) {
-          skills.add(e.exercise.skillId);
-        }
-      }
-    }
-  }
-  return skills;
 }

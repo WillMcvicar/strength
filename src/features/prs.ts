@@ -72,3 +72,25 @@ export async function readSessionPrs(r: Repositories, sessionId: string): Promis
     firstLog: shown.firstLog.map((id) => byId.get(id)?.name ?? 'Unknown exercise'),
   };
 }
+
+/**
+ * The PRs set across several sessions, as a Cycle Review or the Program Summary counts them
+ * (FR-3.8, FR-3.9): the best per (skill, type, weight), as the session summary picks them. A
+ * skill's first logged session sets its baseline, not a PR (C-7), so its records are left out.
+ */
+export async function windowPrs(r: Repositories, sessionIds: readonly string[]): Promise<PrView[]> {
+  const rows = (await Promise.all(sessionIds.map((id) => r.prs.bySession(id)))).flat();
+  if (rows.length === 0) return [];
+  const skillIds = [...new Set(rows.map((row) => row.skillId))];
+  const [history, skills, days] = await Promise.all([
+    r.prs.bySkills(skillIds),
+    r.skills.getMany(skillIds),
+    r.sessions.localDates([...sessionIds]),
+  ]);
+  const first = firstLogSessions(history);
+  const counted = rows.filter((row) => first.get(row.skillId) !== row.sessionId);
+  const byId = new Map(skills.map((s) => [s.id, s]));
+  return sessionHighlights(counted, new Set()).prs.map((row) =>
+    prView(row, byId.get(row.skillId), days),
+  );
+}

@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Unit } from '@/core';
+import { useCreatePlan } from '@/features/builderActions';
 import { useOnboarding } from '@/features/onboarding';
 import { BottomBar } from '@/ui/components/BottomBar';
 import { Button } from '@/ui/components/Button';
@@ -26,7 +27,9 @@ export default function OnboardingScreen() {
   const [step, setStep] = useState(0);
   const [unit, setUnit] = useState<Unit>('kg');
   const [failed, setFailed] = useState(false);
-  const [going, setGoing] = useState<'/plans' | '/' | null>(null);
+  const [going, setGoing] = useState<'/plans' | '/' | `/plan/${string}/builder` | null>(null);
+  const { create } = useCreatePlan();
+  const draft = useRef<string | null>(null);
 
   // Onboarding closes before navigating, so the stack can't land back here (§7.1 rule 3). The
   // destination is only mounted once that guard flips, which happens on the live read after the
@@ -35,10 +38,15 @@ export default function OnboardingScreen() {
     if (going !== null && status === 'done') router.replace(going);
   }, [going, status]);
 
-  const finish = async (go: '/plans' | '/') => {
+  const finish = async (go: '/plans' | '/' | 'build') => {
     setFailed(false);
-    if (await complete(unit)) setGoing(go);
-    else setFailed(true);
+    // "Build a plan" (FR-2.4) starts a draft and opens it in the builder. The draft comes first:
+    // completing onboarding flips the route guard, which can close this screen before a write
+    // started after it returns. A retry after a failed save reuses it.
+    if (go === 'build' && draft.current === null) draft.current = await create();
+    if (go === 'build' && draft.current === null) return setFailed(true);
+    if (!(await complete(unit))) return setFailed(true);
+    setGoing(go === 'build' ? `/plan/${draft.current}/builder` : go);
   };
 
   return (
@@ -104,7 +112,7 @@ export default function OnboardingScreen() {
               Get started
             </Text>
             <Text style={[type.body, { color: c.inkMuted }]}>
-              Start from a ready-made plan, or come back to it later.
+              Start from a ready-made plan, build your own, or come back to it later.
             </Text>
             {failed && (
               <Text accessibilityRole="alert" style={[type.body, { color: c.plateRedText }]}>
@@ -121,8 +129,12 @@ export default function OnboardingScreen() {
         ) : (
           <>
             <Button label="Pick a plan" disabled={saving} onPress={() => void finish('/plans')} />
-            {/* The builder is Slice 12; until then a plan starts from a template. */}
-            <Button label="Build a plan" variant="secondary" disabled onPress={() => {}} />
+            <Button
+              label="Build a plan"
+              variant="secondary"
+              disabled={saving}
+              onPress={() => void finish('build')}
+            />
             <Button
               label="Skip for now"
               variant="ghost"

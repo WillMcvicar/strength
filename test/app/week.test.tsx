@@ -1,5 +1,5 @@
 // The Week tab, Workout detail and the plan overview (FR-8.1–8.4, D-7, DESIGN §7.3), rendered from
-// view-model states with the hooks mocked.
+// view-model states with the hooks mocked. Plan Detail's sections are in planDetail.test.tsx.
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import WeekScreen from '../../app/(tabs)/week';
@@ -8,10 +8,8 @@ import WorkoutDetailScreen from '../../app/workout/[id]';
 import type { PlannedWorkout } from '@/core';
 import {
   useScheduleActions,
-  useScheduleHistory,
   useScheduleScope,
   type ScheduleActions,
-  type ScheduleHistoryRow,
   type ScheduleScopeView,
 } from '@/features/schedule';
 import { useStartWorkout } from '@/features/today';
@@ -46,7 +44,6 @@ jest.mock('@/features/schedule', () => ({
   ...jest.requireActual('@/features/schedule'),
   useScheduleActions: jest.fn(),
   useScheduleScope: jest.fn(),
-  useScheduleHistory: jest.fn(),
 }));
 jest.mock('@/features/today', () => ({ useStartWorkout: jest.fn() }));
 
@@ -95,7 +92,6 @@ const week = [pw('pw0', '2026-09-14'), pw('pw1', '2026-09-16'), pw('pw2', '2026-
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(useScheduleScope).mockReturnValue({ status: 'ready', scope: null });
-  jest.mocked(useScheduleHistory).mockReturnValue({ status: 'ready', rows: [] });
 });
 
 const thisWeek: WeekScreenView = {
@@ -489,79 +485,6 @@ describe('Plan overview (FR-8.4, FR-8.3, §7.3)', () => {
       screen.getByRole('button', { name: 'Full body B, Monday 21 September, Upcoming' }),
     );
     expect(mockRouter.push).toHaveBeenCalledWith('/workout/d1');
-  });
-
-  it('FR-4.13: lists schedule changes newest first, with Undo on the latest (C-3)', async () => {
-    // Early morning UTC, so the same calendar day from Auckland to New York.
-    const rows: ScheduleHistoryRow[] = [
-      {
-        id: 'c2',
-        summary: 'Moved Full body B from Tue 22 Sep to Wed 23 Sep',
-        createdAt: '2026-09-16T05:00:00.000Z',
-        undone: false,
-        undo: { available: true },
-      },
-      {
-        id: 'c1',
-        summary: 'Pushed back 1 day from Wed 16 Sep',
-        createdAt: '2026-09-14T05:00:00.000Z',
-        undone: true,
-        undo: null,
-      },
-    ];
-    jest.mocked(useScheduleHistory).mockReturnValue({ status: 'ready', rows });
-    jest.mocked(usePlanOverview).mockReturnValue({ status: 'ready', overview });
-    schedule.undo.mockResolvedValueOnce({
-      ok: false,
-      message: 'Only the latest change can be undone.',
-    });
-    await render(<PlanOverviewScreen />);
-
-    expect(screen.getByRole('header', { name: 'Schedule history' })).toBeTruthy();
-    expect(screen.getAllByTestId('schedule-change')).toHaveLength(2);
-    expect(
-      screen.getByLabelText(
-        'Moved Full body B from Tue 22 Sep to Wed 23 Sep, changed Wednesday 16 September',
-      ),
-    ).toBeTruthy();
-    expect(
-      screen.getByLabelText(
-        'Pushed back 1 day from Wed 16 Sep, changed Monday 14 September, undone',
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText('Mon 14 Sep · Undone')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: /^Undo/ })).toHaveLength(1);
-
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Undo: Moved Full body B from Tue 22 Sep to Wed 23 Sep' }),
-    );
-    expect(schedule.undo).toHaveBeenCalledWith('c2');
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Only the latest change can be undone.',
-    );
-  });
-
-  it('says why the latest change can’t be undone, and when there are none', async () => {
-    jest.mocked(usePlanOverview).mockReturnValue({ status: 'ready', overview });
-    const { rerender } = await render(<PlanOverviewScreen />);
-    expect(screen.getByText(/^No changes yet/)).toBeTruthy();
-
-    const why = 'A workout it moved has been done or skipped since, so it can’t be undone.';
-    jest.mocked(useScheduleHistory).mockReturnValue({
-      status: 'ready',
-      rows: [
-        {
-          id: 'c1',
-          summary: 'Pushed back 1 day from Wed 16 Sep',
-          createdAt: '2026-09-14T05:00:00.000Z',
-          undone: false,
-          undo: { available: false, why },
-        },
-      ],
-    });
-    await rerender(<PlanOverviewScreen />);
-    expect(screen.getByText(why)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Undo/ })).toBeNull();
   });
 
   it('says so when the plan has gone', async () => {

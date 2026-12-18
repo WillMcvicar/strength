@@ -11,8 +11,9 @@ import {
 } from '@/features/planSetup';
 
 const mockReplace = jest.fn();
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
-  router: { replace: (href: string) => mockReplace(href) },
+  router: { replace: (href: string) => mockReplace(href), push: (href: string) => mockPush(href) },
   useLocalSearchParams: () => ({ id: 'plan' }),
 }));
 jest.mock('react-native-safe-area-context', () => {
@@ -44,6 +45,7 @@ const SETUP: PlanSetupView = {
   increment: 2.5,
   weekStart: 1,
   activePlanName: null,
+  activePlanReviewId: null,
   slots: [
     { id: 's1', label: 'Week A · Full body A', weekday: 1, phaseId: 'p1', cycleWeekIndex: 1 },
     { id: 's2', label: 'Week A · Full body B', weekday: 3, phaseId: 'p1', cycleWeekIndex: 1 },
@@ -64,6 +66,7 @@ const goTo = async (step: number) => {
 
 beforeEach(() => {
   mockReplace.mockClear();
+  mockPush.mockClear();
   start.mockClear();
   jest.mocked(useStartPlan).mockReturnValue({ start, busy: false });
   record.mockClear();
@@ -164,12 +167,27 @@ describe('FR-3.3 step 3, the 1RMs', () => {
     await fireEvent.press(screen.getByText('Start plan'));
 
     expect(start).toHaveBeenCalledWith({
+      endCurrent: false,
       planId: 'plan',
       startDate: '2026-09-21',
-      weekdayPins: { s1: 1, s2: 3 },
+      // Only days changed here are sent; the rest keep the plan's own days.
+      weekdayPins: {},
       oneRms: { skill_back_squat: 110, skill_bench_press: 90 },
     });
     expect(mockReplace).toHaveBeenCalledWith('/');
+  });
+
+  it('sends only the days changed in setup', async () => {
+    ready();
+    await render(<PlanSetupScreen />);
+    await goTo(2);
+    const pickerB = within(screen.getByLabelText('Week A · Full body B'));
+    await fireEvent.press(pickerB.getByLabelText('Friday'));
+    await goTo(2);
+    await fireEvent.changeText(screen.getByLabelText('Bench press one rep max in kg'), '90');
+    await fireEvent.press(screen.getByText('Start plan'));
+
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ weekdayPins: { s2: 5 } }));
   });
 
   it('FR-12.1 works in the display unit, and stores kilograms', async () => {
@@ -288,16 +306,54 @@ describe('FR-3.3 step 3, the 1RMs', () => {
     expect(screen.getByText('Add a 1RM for Bench press')).toBeOnTheScreen();
   });
 
-  it('FR-4.1 says which plan is running, and explains a refusal', async () => {
+  it('FR-4.1 confirms ending the running plan, then starts this one', async () => {
     ready({ activePlanName: 'Beginner Hypertrophy', skills: [SETUP.skills[0]!] });
-    start.mockResolvedValueOnce('plan_already_current' as never);
     await render(<PlanSetupScreen />);
     await goTo(3);
 
     expect(screen.getByText(/Only one plan can be active at a time/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByText('Start plan'));
+    expect(start).not.toHaveBeenCalled();
+    expect(screen.getByText('Start Beginner Strength?')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        'Starting this plan will end Beginner Hypertrophy. Your history and PRs are kept.',
+      ),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('End Beginner Hypertrophy and start'));
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ endCurrent: true }));
+    expect(mockReplace).toHaveBeenCalledWith('/');
+  });
+
+  it('AC-68 offers the running plan’s pending review first (§7.5)', async () => {
+    ready({
+      activePlanName: 'Beginner Hypertrophy',
+      activePlanReviewId: 'r2',
+      skills: [SETUP.skills[0]!],
+    });
+    await render(<PlanSetupScreen />);
+    await goTo(3);
+    await fireEvent.press(screen.getByText('Start plan'));
+    expect(screen.getByText(/Its pending review will be discarded/)).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Review now'));
+    expect(mockPush).toHaveBeenCalledWith('/review/r2');
+    expect(start).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByText('Start plan'));
+    await fireEvent.press(screen.getByText('End without reviewing'));
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ endCurrent: true }));
+  });
+
+  it('explains why the running plan can’t end while a workout is in progress', async () => {
+    ready({ activePlanName: 'Beginner Hypertrophy', skills: [SETUP.skills[0]!] });
+    start.mockResolvedValueOnce('session_in_progress' as never);
+    await render(<PlanSetupScreen />);
+    await goTo(3);
+    await fireEvent.press(screen.getByText('Start plan'));
+    await fireEvent.press(screen.getByText('End Beginner Hypertrophy and start'));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /Beginner Hypertrophy is still running/,
+      /Finish or discard the workout in progress first/,
     );
     expect(mockReplace).not.toHaveBeenCalled();
   });

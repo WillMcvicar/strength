@@ -141,6 +141,31 @@ const routes: { pattern: RegExp; load: () => ComponentType; params: string[] }[]
     params: ['id'],
   },
   {
+    pattern: /^\/plan\/([^/?]+)\/summary$/,
+    load: () => require('../../../app/plan/[id]/summary').default,
+    params: ['id'],
+  },
+  {
+    pattern: /^\/review\/([^/?]+)$/,
+    load: () => require('../../../app/review/[id]').default,
+    params: ['id'],
+  },
+  {
+    pattern: /^\/plan\/([^/?]+)\/builder\/([^/?]+)$/,
+    load: () => require('../../../app/plan/[id]/builder/[workoutId]').default,
+    params: ['id', 'workoutId'],
+  },
+  {
+    pattern: /^\/plan\/([^/?]+)\/builder$/,
+    load: () => require('../../../app/plan/[id]/builder/index').default,
+    params: ['id'],
+  },
+  {
+    pattern: /^\/plan\/([^/?]+)$/,
+    load: () => require('../../../app/plan/[id]/index').default,
+    params: ['id'],
+  },
+  {
     pattern: /^\/plan\/([^/?]+)\/overview$/,
     load: () => require('../../../app/plan/[id]/overview').default,
     params: ['id'],

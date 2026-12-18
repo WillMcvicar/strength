@@ -13,6 +13,7 @@ import {
 } from '@/features/planSetup';
 import { BottomBar } from '@/ui/components/BottomBar';
 import { Button } from '@/ui/components/Button';
+import { ConfirmSheet } from '@/ui/components/ConfirmSheet';
 import { DateStepper } from '@/ui/components/DateStepper';
 import { EstimateSheet } from '@/ui/components/EstimateSheet';
 import { InfoTip } from '@/ui/components/InfoTip';
@@ -26,8 +27,8 @@ import { useTypography } from '@/ui/typography';
 const STEPS = ['Start date', 'Training days', 'Your 1RMs'] as const;
 
 // Plan setup (FR-2.3, FR-3.3, DESIGN §7.5): start date, training days and 1RMs, then "Start
-// plan". Ending an active plan to start another needs endPlan (Slice 11), so until then this
-// explains the block rather than offering the §7.5 ConfirmSheet.
+// plan". Starting one while another runs ends that one, after a ConfirmSheet that offers its
+// pending review first (§7.5, FR-4.15).
 export default function PlanSetupScreen() {
   const c = useColors();
   const type = useTypography();
@@ -53,12 +54,12 @@ function Setup({ setup }: { setup: PlanSetupView }) {
   const c = useColors();
   const type = useTypography();
   const { start, busy } = useStartPlan();
+  const [confirming, setConfirming] = useState(false);
 
   const [step, setStep] = useState(0);
   const [startDate, setStartDate] = useState<LocalDate>(setup.defaultStartDate);
-  const [pins, setPins] = useState<Record<string, number>>(
-    Object.fromEntries(setup.slots.map((s) => [s.id, s.weekday])),
-  );
+  // Only the days changed here: the rest follow the plan, which the builder may change meanwhile.
+  const [pins, setPins] = useState<Record<string, number>>({});
   // Held as typed text in the display unit; converted to kg only on the way to the service.
   // The pre-fill is trimmed for display, so converting it back would not give the stored kg
   // exactly. An untouched field therefore submits the stored value itself, or C-13 would see a
@@ -87,20 +88,27 @@ function Setup({ setup }: { setup: PlanSetupView }) {
     return [...seen.values()].some((days) => new Set(days).size !== days.length);
   }, [pins, setup.slots]);
 
-  const missing = setup.skills.find((s) => !isPositive(oneRms[s.skillId]));
+  // A lift the builder added since this screen opened starts from its pre-fill.
+  const typed = (skillId: string) => oneRms[skillId] ?? prefilled[skillId] ?? '';
+  const missing = setup.skills.find((s) => !isPositive(typed(s.skillId)));
 
-  const onStart = async () => {
+  const onStart = async (endCurrent: boolean) => {
     setError(null);
+    setConfirming(false);
     const reason = await start({
+      endCurrent,
       planId: setup.planId,
       startDate,
-      weekdayPins: pins,
+      // A day removed in the builder has no slot left to pin.
+      weekdayPins: Object.fromEntries(
+        Object.entries(pins).filter(([id]) => setup.slots.some((s) => s.id === id)),
+      ),
       oneRms: Object.fromEntries(
         setup.skills.map((s) => [
           s.skillId,
-          s.oneRmKg !== null && oneRms[s.skillId] === prefilled[s.skillId]
+          s.oneRmKg !== null && typed(s.skillId) === prefilled[s.skillId]
             ? s.oneRmKg
-            : toKg(Number(oneRms[s.skillId]), setup.unit),
+            : toKg(Number(typed(s.skillId)), setup.unit),
         ]),
       ),
     });
@@ -110,10 +118,14 @@ function Setup({ setup }: { setup: PlanSetupView }) {
     }
     setError(
       reason === 'plan_already_current'
-        ? `${setup.activePlanName ?? 'Another plan'} is still running. Ending a plan to start another one is coming soon.`
-        : "That didn't work. Check the dates and 1RMs and try again.",
+        ? `${setup.activePlanName ?? 'Another plan'} is still running.`
+        : reason === 'session_in_progress'
+          ? 'Finish or discard the workout in progress first.'
+          : "That didn't work. Check the dates and 1RMs and try again.",
     );
   };
+  const active = setup.activePlanName;
+  const reviewId = setup.activePlanReviewId;
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: c.bg }]}>
@@ -124,6 +136,12 @@ function Setup({ setup }: { setup: PlanSetupView }) {
         <Text accessibilityLiveRegion="polite" style={[type.label, { color: c.inkMuted }]}>
           Step {step + 1} of {STEPS.length} · {STEPS[step]}
         </Text>
+        <Button
+          label="Edit plan"
+          variant="ghost"
+          accessibilityLabel={`Edit ${setup.planName} in the plan builder`}
+          onPress={() => router.push(`/plan/${setup.planId}/builder?from=setup`)}
+        />
 
         {step === 0 && (
           <View style={styles.section}>
@@ -175,7 +193,7 @@ function Setup({ setup }: { setup: PlanSetupView }) {
                 unit={setup.unit}
                 increment={setup.increment}
                 tmPercent={setup.tmPercent}
-                value={oneRms[skill.skillId] ?? ''}
+                value={typed(skill.skillId)}
                 onChange={(value) => setOneRms((v) => ({ ...v, [skill.skillId]: value }))}
               />
             ))}
@@ -186,7 +204,7 @@ function Setup({ setup }: { setup: PlanSetupView }) {
             </Text>
             {setup.activePlanName !== null && (
               <Notice
-                message={`${setup.activePlanName} is still running. Only one plan can be active at a time.`}
+                message={`${setup.activePlanName} is still running. Only one plan can be active at a time, so starting this one ends it.`}
               />
             )}
             {error !== null && <Notice message={error} alert />}
@@ -201,11 +219,36 @@ function Setup({ setup }: { setup: PlanSetupView }) {
           <Button
             label={missing ? `Add a 1RM for ${missing.name}` : 'Start plan'}
             disabled={missing !== undefined || busy}
-            onPress={() => void onStart()}
+            onPress={() => (active === null ? void onStart(false) : setConfirming(true))}
           />
         )}
         {step > 0 && <Button label="Back" variant="ghost" onPress={() => setStep(step - 1)} />}
       </BottomBar>
+      {/* §7.5: the running plan's pending review is offered before it is discarded (D-24). */}
+      <ConfirmSheet
+        visible={confirming && active !== null}
+        title={`Start ${setup.planName}?`}
+        message={`Starting this plan will end ${active ?? ''}. Your history and PRs are kept.${
+          reviewId ? ' Its pending review will be discarded unless you do it first.' : ''
+        }`}
+        confirmLabel={reviewId ? 'Review now' : `End ${active ?? ''} and start`}
+        destructive={reviewId === null}
+        alternative={
+          reviewId
+            ? {
+                label: 'End without reviewing',
+                destructive: true,
+                onPress: () => void onStart(true),
+              }
+            : undefined
+        }
+        onConfirm={() => {
+          if (!reviewId) return void onStart(true);
+          setConfirming(false);
+          router.push(`/review/${reviewId}`);
+        }}
+        onCancel={() => setConfirming(false)}
+      />
     </SafeAreaView>
   );
 }
