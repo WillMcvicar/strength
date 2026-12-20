@@ -59,6 +59,22 @@
     "title": "Back-off set",
     "body": "A lighter working set done after a top set, based on a percentage of your training max. It adds practice and volume without the strain of another heavy set."
   },
+  "main_lift": {
+    "title": "Main lift",
+    "body": "A big barbell lift your plan is built around, such as the squat, bench press, deadlift or overhead press. Main lifts ask for an RPE on every working set, and can be loaded as a % of your training max."
+  },
+  "per_side": {
+    "title": "Per side",
+    "body": "You enter the weight for one hand or one side, such as one dumbbell. The app shows it as “22.5 kg × 2”, and your volume counts both sides."
+  },
+  "unilateral": {
+    "title": "Unilateral",
+    "body": "The exercise works one side at a time, such as a split squat. You log the reps for one side, and your volume counts both sides."
+  },
+  "load_increment": {
+    "title": "Load increment",
+    "body": "The smallest jump in weight you can make on this exercise, such as 2.5 kg on a barbell. Prescribed weights are rounded to it. Leave it empty to use the increment from Settings."
+  },
   "tip_rpe_picker": {
     "title": "Rate each set",
     "body": "After a set, tap how hard it felt. 10 means nothing left; 8 means about two reps left. It's quick, and it's what the app uses to suggest your next weights."

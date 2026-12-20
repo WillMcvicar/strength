@@ -13,6 +13,7 @@ import {
   showReduceHint,
   type LastTimeGroup,
   type LocalDate,
+  type MuscleGroup,
   type SessionExercise,
   type SessionKind,
   type SetLog,
@@ -67,6 +68,8 @@ export interface SessionExerciseView {
   id: string;
   skillId: string;
   name: string;
+  /** The skill's primary muscle, which a swap starts filtered to (D-49). */
+  muscleGroup: MuscleGroup | null;
   exercise: SessionExercise;
   restSec: number;
   supersetGroup: string | null;
@@ -214,6 +217,7 @@ export async function readSession(db: Db, sessionId: string): Promise<SessionVie
       id: exercise.id,
       skillId: exercise.skillId,
       name: skill?.name ?? 'Unknown exercise',
+      muscleGroup: skill?.muscleGroup ?? null,
       exercise,
       restSec: exercise.restSec ?? settings.defaultRestSec,
       supersetGroup: exercise.supersetGroup,

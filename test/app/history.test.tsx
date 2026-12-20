@@ -118,6 +118,7 @@ const squat: SessionExerciseView = {
   id: 'e1',
   skillId: 'skill_back_squat',
   name: 'Back squat',
+  muscleGroup: 'quads',
   exercise: {
     id: 'e1',
     sessionId: 's1',

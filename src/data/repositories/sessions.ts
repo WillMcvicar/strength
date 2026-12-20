@@ -439,6 +439,22 @@ export function sessionRepository(o: Orm) {
         .then((rows) => rows.map((r) => r.session));
     },
 
+    /** FR-1.10, D-16: whether any session, finished or not, has a completed or failed set of it. */
+    async hasLoggedSets(skillId: string): Promise<boolean> {
+      const rows = await o
+        .select({ id: setLog.id })
+        .from(setLog)
+        .innerJoin(sessionExercise, eq(setLog.sessionExerciseId, sessionExercise.id))
+        .where(
+          and(
+            eq(sessionExercise.skillId, skillId),
+            inArray(setLog.status, ['completed', 'failed']),
+          ),
+        )
+        .limit(1);
+      return rows.length > 0;
+    },
+
     /** Skills with at least one completed set in a completed session: the PR board (FR-10.3). */
     async loggedSkillIds(): Promise<string[]> {
       const rows = await o

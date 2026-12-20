@@ -199,6 +199,8 @@ export function SessionMenus({
       <SkillPicker
         visible
         title={`Swap ${exercise?.name.toLowerCase() ?? 'exercise'} for…`}
+        muscle={exercise?.muscleGroup ?? null}
+        exclude={exercise?.skillId}
         onPick={(skillId) => {
           close();
           void actions.swapExercise(sheet.exerciseId, skillId).then(report);

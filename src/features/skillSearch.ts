@@ -1,19 +1,13 @@
-// The Skill picker's list (DESIGN §7.1 sheets, FR-9.4): unarchived skills whose name matches the
-// query, in name order. Slice 13 adds the muscle and equipment filters.
-import { repositories } from '@/data/repositories';
+// The Skill picker's list (DESIGN §7.1 sheets, FR-1.4, FR-9.4): unarchived skills matching the
+// query and filters, in name order. Archived skills are never offered (FR-1.5).
+import { useSkillLibrary, type SkillFilter, type SkillRowView } from './skillLibrary';
 
-import { useLiveQuery } from './useLiveQuery';
+export type SkillOption = SkillRowView;
 
-export interface SkillOption {
-  id: string;
-  name: string;
-}
-
-export function useSkillSearch(query: string): SkillOption[] | null {
-  const view = useLiveQuery(
-    async (db) =>
-      (await repositories(db).skills.search({ query })).map((s) => ({ id: s.id, name: s.name })),
-    [query],
-  );
-  return view.status === 'ready' ? view.data : null;
+export function useSkillSearch(
+  query: string,
+  filter: Pick<SkillFilter, 'muscle' | 'equipment'> = { muscle: null, equipment: null },
+): SkillOption[] | null {
+  const view = useSkillLibrary({ query, ...filter, showArchived: false });
+  return view.status === 'ready' ? view.skills : null;
 }

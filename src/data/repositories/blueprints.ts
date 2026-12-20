@@ -13,7 +13,15 @@ import type {
 } from '@/core/types';
 
 import type { Orm } from '../orm';
-import { cycleExercise, cycleSet, cycleSlot, cycleWorkout, increaseRule, phase } from '../schema';
+import {
+  cycleExercise,
+  cycleSet,
+  cycleSlot,
+  cycleWorkout,
+  increaseRule,
+  phase,
+  plan,
+} from '../schema';
 
 export type PhasePatch = Partial<Omit<Phase, 'id' | 'templateId' | 'planId'>>;
 export type WorkoutPatch = Partial<Pick<CycleWorkout, 'name' | 'sortOrder'>>;
@@ -47,6 +55,24 @@ export function blueprintRepository(o: Orm) {
   return {
     async phase(id: string): Promise<Phase | null> {
       return (await o.query.phase.findFirst({ where: eq(phase.id, id) })) ?? null;
+    },
+
+    /** D-49: the names of draft, active and paused plans whose workouts use a skill, one per plan. */
+    async openPlanNamesUsingSkill(skillId: string): Promise<string[]> {
+      const rows = await o
+        .selectDistinct({ id: plan.id, name: plan.name, createdAt: plan.createdAt })
+        .from(cycleExercise)
+        .innerJoin(cycleWorkout, eq(cycleExercise.cycleWorkoutId, cycleWorkout.id))
+        .innerJoin(phase, eq(cycleWorkout.phaseId, phase.id))
+        .innerJoin(plan, eq(phase.planId, plan.id))
+        .where(
+          and(
+            eq(cycleExercise.skillId, skillId),
+            inArray(plan.status, ['draft', 'active', 'paused']),
+          ),
+        )
+        .orderBy(asc(plan.createdAt), asc(plan.id));
+      return rows.map((r) => r.name);
     },
 
     async phasesOfPlan(planId: string): Promise<Phase[]> {

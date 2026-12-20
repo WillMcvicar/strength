@@ -22,6 +22,10 @@ describe('content/explanations.json (§7.16)', () => {
         'test_day',
         'top_set',
         'back_off_set',
+        'main_lift',
+        'per_side',
+        'unilateral',
+        'load_increment',
       ].sort(),
     );
     expect([...TIP_KEYS].sort()).toEqual(
