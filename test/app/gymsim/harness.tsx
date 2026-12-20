@@ -200,6 +200,16 @@ const routes: { pattern: RegExp; load: () => ComponentType; params: string[] }[]
     load: () => require('../../../app/skill/[id]').default,
     params: ['id'],
   },
+  {
+    pattern: /^\/library$/,
+    load: () => require('../../../app/library/index').default,
+    params: [],
+  },
+  {
+    pattern: /^\/library\/([^/?]+)$/,
+    load: () => require('../../../app/library/[id]').default,
+    params: ['id'],
+  },
 ];
 /* eslint-enable @typescript-eslint/no-require-imports */
 

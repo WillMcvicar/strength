@@ -20,6 +20,10 @@ export const EXPLANATION_KEYS = [
   'test_day',
   'top_set',
   'back_off_set',
+  'main_lift',
+  'per_side',
+  'unilateral',
+  'load_increment',
 ] as const satisfies readonly ContentKey[];
 
 export const TIP_KEYS = [

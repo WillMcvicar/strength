@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Document version** | 1.8 (Plan builder) |
-| **Date** | 18 December 2026 |
+| **Document version** | 1.9 (Skill Library) |
+| **Date** | 20 December 2026 |
 | **Status** | Approved for the design phase |
 | **Platform** | iOS + Android (React Native, Expo) |
 | **Licence** | MIT (open source) |
@@ -87,8 +87,8 @@ The app goes beyond the Notion version by letting the user choose from plan temp
 - **FR-1.1** The app ships with a seeded library of skills. Each has a name, primary muscle group, **secondary muscle groups**, equipment, tracking type, load increment, and a **main-lift flag** (e.g. squat, bench, deadlift, overhead press).
 - **FR-1.2** Tracking types: `weight_reps`, `reps_only` (bodyweight), `bodyweight_plus_load` (e.g. weighted pull-ups; added load is logged, and a negative value means assisted), `time` (e.g. plank), and `completion_only`.
   - `completion_only` is for cardio and conditioning (e.g. run, row, bike). It is simply marked **done / not done**, with no distance, pace or heart-rate tracking in v1.
-- **FR-1.3** The user can create, edit and archive custom skills.
-- **FR-1.4** Skills are searchable by name and filterable by muscle group and equipment.
+- **FR-1.3** The user can create, edit and archive custom skills. Built-in skills can be archived and their load increments changed (FR-1.6); their other fields are fixed. Skill names are unique, ignoring case.
+- **FR-1.4** Skills are searchable by name and filterable by muscle group (primary or secondary) and equipment.
 - **FR-1.5** Archived skills remain visible in history and PRs but are hidden from pickers.
 - **FR-1.6** **Load increments:** each skill can set its own load increment for rounding, **per unit** (e.g. 2.5 kg / 5 lb for a barbell, 2 kg / 5 lb for dumbbells). This overrides the global setting (FR-12.4). Rounding always happens in the user's display unit (FR-3.6).
 - **FR-1.7** The plan builder adds skills to workouts directly from the library (FR-2.4).
@@ -101,6 +101,7 @@ The app goes beyond the Notion version by letting the user choose from plan temp
 - **FR-1.10** **Editing a skill after it has been logged:**
   - Each logged exercise keeps a snapshot of the skill's tracking type, load convention, unilateral flag and main-lift flag, so past sessions always display as they were logged.
   - Once a skill has any logged sets, its **tracking type** and **load convention** can no longer be changed. The editor shows these fields as locked, with a short explanation. Other fields stay editable.
+  - They are also locked while a draft or running plan's workouts use the skill, because its prescriptions depend on them.
 
 ### FR-2 Plan Templates & Plan Builder
 - **FR-2.1** The app ships with three read-only built-in templates.
@@ -1280,3 +1281,4 @@ See §8 Future Considerations.
 | 1.6 | 17 Dec 2026 | Gym-test findings (design decision D-45): Open Question 3 added, on estimating a 1RM in the first session instead of at plan setup (§9). No requirement or acceptance-criterion changes. |
 | 1.7 | 17 Dec 2026 | Cycle Review details (design decision D-47): FR-3.5 suggests at least one load increment when a percentage or fixed rule would round back to the current 1RM. New acceptance criterion AC-72 (v1.0). |
 | 1.8 | 18 Dec 2026 | Plan builder (design decision D-48): FR-2.4 gives a new plan the estimated rule with a +2.5% fallback; FR-2.12 lets a draft's deload be removed; new FR-4.16 deletes any plan, keeping its history and PRs (v1.0). No acceptance-criterion changes. |
+| 1.9 | 20 Dec 2026 | Skill Library (design decision D-49): FR-1.3 fixes a built-in skill's fields apart from its increments and archive flag, and makes names unique; FR-1.4's muscle filter matches secondary muscles too; FR-1.10 also locks tracking type and load convention while a draft or running plan uses the skill. No acceptance-criterion changes. |

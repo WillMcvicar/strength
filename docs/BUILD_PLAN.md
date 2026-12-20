@@ -28,7 +28,7 @@ can be checked. Its "Done when" check must pass before the next slice starts.
 | 10 | Missed workouts and schedule changes | **Done** |
 | 11 | Cycle Review and Final Review | **Done** |
 | 12 | Plan builder | **Done** |
-| 13 | Skill Library | |
+| 13 | Skill Library | **Done** |
 | 14 | Settings and data safety | |
 | 15 | Release hardening and v1.0 | |
 
@@ -286,6 +286,20 @@ Custom skill create/edit/archive, search and filters, per-unit increments, and t
 snapshots and field locks surfaced in the editor.
 
 - **IDs:** FR-1.3–1.6, FR-1.9, FR-1.10. D-16. AC-60.
+- **Built:** AC-60 has tests from the core rules (`src/core/skills.ts`, full coverage) through the
+  services to the screens. The gym sim (`test/app/library.test.tsx`) creates a custom exercise,
+  finds it by a secondary muscle, logs it outside a plan, then edits it: tracking type and load
+  convention are locked with the reason, the rest changes, and the logged workout still shows
+  40 kg × 8 with its volume counted one side.
+- **Decided while building** (recorded as D-49, with SRS 1.9):
+  - Built-in exercises change only their increments, and can be archived.
+  - A custom exercise's tracking type and load convention also lock while a draft or running plan
+    uses it; the editor names the plan.
+  - The muscle filter matches primary or secondary muscles.
+  - Names are unique, ignoring case and spaces, archived ones included.
+  - The Skill picker has the same filters, and a swap starts filtered to the swapped exercise's
+    muscle.
+  - New term explanations for main lift, per side, unilateral and load increment.
 
 ### Slice 14 — Settings and data safety
 

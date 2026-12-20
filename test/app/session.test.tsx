@@ -37,8 +37,26 @@ jest.mock('@/features/session', () => ({
   useSession: jest.fn(),
   useSessionActions: jest.fn(),
 }));
+const mockSkillSearch = jest.fn((_query: string, _filter?: unknown) => [
+  {
+    id: 'skill_squat',
+    name: 'Back squat',
+    detail: 'Quads · Barbell',
+    custom: false,
+    archived: false,
+    spoken: 'Back squat, Quads, Barbell',
+  },
+  {
+    id: 'skill_front_squat',
+    name: 'Front squat',
+    detail: 'Quads · Barbell',
+    custom: false,
+    archived: false,
+    spoken: 'Front squat, Quads, Barbell',
+  },
+]);
 jest.mock('@/features/skillSearch', () => ({
-  useSkillSearch: () => [{ id: 'skill_front_squat', name: 'Front squat' }],
+  useSkillSearch: (query: string, filter?: unknown) => mockSkillSearch(query, filter),
 }));
 jest.mock('@/features/device', () => ({
   useNow: () => '2026-09-14T17:54:13.000Z',
@@ -126,6 +144,7 @@ const exercise = (
   id,
   skillId: `skill_${id}`,
   name,
+  muscleGroup: 'quads',
   exercise: {
     id,
     sessionId: 's1',
@@ -491,11 +510,26 @@ describe('the session screen (§7.6)', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'More for Back squat' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Swap exercise' }));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Front squat' }));
+    // D-49: a swap starts filtered to the swapped exercise's muscle.
+    expect(screen.getByRole('radio', { name: 'Quads' })).toBeSelected();
+    expect(mockSkillSearch).toHaveBeenLastCalledWith('', {
+      query: '',
+      muscle: 'quads',
+      equipment: null,
+    });
+    // It never offers the exercise being swapped.
+    expect(screen.queryByRole('button', { name: 'Back squat, Quads, Barbell' })).toBeNull();
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Front squat, Quads, Barbell' }),
+    );
     expect(actions.swapExercise).toHaveBeenCalledWith('squat', 'skill_front_squat');
 
     await fireEvent.press(screen.getByRole('button', { name: '+ Add exercise' }));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Front squat' }));
+    expect(screen.getByRole('radio', { name: 'Any muscle' })).toBeSelected();
+    expect(screen.getByRole('button', { name: 'Back squat, Quads, Barbell' })).toBeOnTheScreen();
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Front squat, Quads, Barbell' }),
+    );
     expect(actions.addExercise).toHaveBeenCalledWith('skill_front_squat');
   });
 

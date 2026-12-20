@@ -9,8 +9,8 @@ import { useColors } from '@/ui/theme';
 import { radius, spacing, touch } from '@/ui/tokens';
 import { useTypography } from '@/ui/typography';
 
-// More (DESIGN §7.1): History, then the Skill Library and Settings when Slices 13 and 14 build
-// them. Development builds add the tools that make testing the launch flow bearable.
+// More (DESIGN §7.1): History, the Skill Library, then Settings when Slice 14 builds it.
+// Development builds add the tools that make testing the launch flow bearable.
 export default function MoreScreen() {
   const c = useColors();
   const type = useTypography();
@@ -22,6 +22,7 @@ export default function MoreScreen() {
           More
         </Text>
         <LinkRow label="History" onPress={() => router.push('/history')} />
+        <LinkRow label="Skill Library" onPress={() => router.push('/library')} />
         {__DEV__ && (
           <>
             <DevTools />

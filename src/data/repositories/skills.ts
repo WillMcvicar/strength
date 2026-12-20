@@ -9,6 +9,7 @@ import { skill } from '../schema';
 export interface SkillSearch {
   /** Case-insensitive substring of the name (FR-1.4). */
   query?: string;
+  /** The primary or a secondary muscle (D-49). */
   muscleGroup?: MuscleGroup;
   equipment?: Equipment;
   /** Archived skills are hidden from pickers unless asked for (FR-1.5). */
@@ -37,7 +38,12 @@ export function skillRepository(o: Orm) {
     async search(filter: SkillSearch = {}): Promise<Skill[]> {
       const where: SQL[] = [];
       if (!filter.includeArchived) where.push(eq(skill.isArchived, false));
-      if (filter.muscleGroup) where.push(eq(skill.muscleGroup, filter.muscleGroup));
+      // D-49: a muscle matches the primary or any secondary muscle.
+      if (filter.muscleGroup) {
+        where.push(
+          sql`(${skill.muscleGroup} = ${filter.muscleGroup} OR EXISTS (SELECT 1 FROM json_each(${skill.secondaryMuscles}) WHERE value = ${filter.muscleGroup}))`,
+        );
+      }
       if (filter.equipment) where.push(eq(skill.equipment, filter.equipment));
       const query = filter.query?.trim();
       if (query) where.push(sql`${skill.name} LIKE ${likePattern(query)} ESCAPE '\\'`);

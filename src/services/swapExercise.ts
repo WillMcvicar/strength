@@ -42,6 +42,8 @@ export function swapExercise(
     if (!skill || skill.isArchived) return { ok: false, reason: 'skill_not_found' };
 
     const { exercise, session } = found;
+    // Swapping to the same skill changes nothing: it keeps its TM and drives its progression.
+    if (skill.id === exercise.skillId) return { ok: true, sessionExerciseId: exercise.id };
     const sets = await r.sessions.setsOf(exercise.id);
     const toDo = sets.filter((s) => s.status === 'pending');
     if (toDo.length === 0) return { ok: false, reason: 'nothing_to_swap' };

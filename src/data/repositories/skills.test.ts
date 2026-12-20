@@ -86,6 +86,18 @@ describe('skill repository', () => {
       expect(names(found)).toEqual(['Leg extension', 'Leg press']);
     });
 
+    it('D-49: a muscle filter matches the primary or a secondary muscle', async () => {
+      const { skills } = repositories(db);
+      await skills.insert(custom);
+      const found = await skills.search({ muscleGroup: 'abs' });
+      // Zercher squat works the abs only as a secondary muscle.
+      expect(names(found)).toContain('Zercher squat');
+      expect(names(found)).toContain('Plank');
+      for (const s of found) {
+        expect([s.muscleGroup, ...s.secondaryMuscles]).toContain('abs');
+      }
+    });
+
     it('treats LIKE wildcards in the query literally', async () => {
       expect(await repositories(db).skills.search({ query: '%' })).toEqual([]);
       expect(await repositories(db).skills.search({ query: '_' })).toEqual([]);

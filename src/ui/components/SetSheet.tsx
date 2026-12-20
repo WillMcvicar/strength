@@ -3,7 +3,7 @@
 // keeps to 1–5 reps with a required RPE, and a warm-up has no RPE or AMRAP. Saving waits for the
 // service: a refusal stays on the sheet in plain words.
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import {
   loadTypesFor,
@@ -17,10 +17,11 @@ import {
 import type { LoadType } from '@/core/types';
 
 import { useColors } from '../theme';
-import { spacing, touch } from '../tokens';
+import { spacing } from '../tokens';
 import { useTypography } from '../typography';
 import { Button } from './Button';
 import { Choices } from './Choices';
+import { Checkbox } from './Checkbox';
 import { FullSheet } from './FullSheet';
 import { InfoTip } from './InfoTip';
 import { NumberField } from './NumberField';
@@ -189,7 +190,7 @@ function OpenSheet({
             onIncrease={() => patch({ repsMax: set.repsMax! + 1 })}
           />
           {!top && !set.isWarmup && (
-            <Toggle
+            <Checkbox
               label="AMRAP: as many reps as possible"
               checked={set.isAmrap}
               onChange={(isAmrap) => patch({ isAmrap })}
@@ -251,7 +252,7 @@ function OpenSheet({
       {!set.isWarmup && (
         <>
           {!top && (
-            <Toggle
+            <Checkbox
               label="Target RPE"
               checked={set.targetRpeMax !== null}
               onChange={(on) =>
@@ -308,41 +309,8 @@ function OpenSheet({
   );
 }
 
-function Toggle({
-  label,
-  checked,
-  onChange,
-  term,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  term?: 'amrap' | 'rpe';
-}) {
-  const c = useColors();
-  const type = useTypography();
-  return (
-    <View style={styles.note}>
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityLabel={label}
-        accessibilityState={{ checked }}
-        onPress={() => onChange(!checked)}
-        style={[styles.toggle, styles.grow]}
-      >
-        <Text style={[type.title, { color: checked ? c.plateBlue : c.inkMuted }]}>
-          {checked ? '☑' : '☐'}
-        </Text>
-        <Text style={[type.body, styles.grow, { color: c.ink }]}>{label}</Text>
-      </Pressable>
-      {term && <InfoTip term={term} />}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   field: { gap: spacing.xs },
   note: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: touch.min },
   grow: { flexGrow: 1, flexShrink: 1 },
 });
