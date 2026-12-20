@@ -272,6 +272,21 @@ describe('swapExercise (FR-9.4)', () => {
     ).toEqual({ ok: false, reason: 'nothing_to_swap' });
   });
 
+  it('changes nothing when swapped for its own skill', async () => {
+    const { sessionId, exercises } = await mondaySession();
+    const squat = exercises[0]!;
+    const before = await repos.sessions.exercises(sessionId);
+    expect(
+      await swapExercise(
+        db,
+        { sessionExerciseId: squat.exercise.id, skillId: 'skill_back_squat' },
+        ctx,
+      ),
+    ).toEqual({ ok: true, sessionExerciseId: squat.exercise.id });
+    // Still the planned squat, so it keeps its TM and drives its progression.
+    expect(await repos.sessions.exercises(sessionId)).toEqual(before);
+  });
+
   it('refuses an unknown or archived skill', async () => {
     const { exercises } = await mondaySession();
     const id = exercises[1]!.exercise.id;
