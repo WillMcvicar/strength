@@ -20,7 +20,8 @@ week, read every screen as a text dump, and noted what got in the way.
 ### Fixed
 
 Items 1–8 changed the design, through `/spec-change` (**D-45**, DESIGN 0.24, SRS 1.6). Items 9
-and 10 were code that didn't yet match the design. Item 11 was built in Slice 10 (**D-46**).
+and 10 were code that didn't yet match the design. Item 11 was built in Slice 10 (**D-46**),
+and item 12 in Slice 13 (**D-49**).
 
 | # | Finding | Who | Change | Tests |
 |---|---|---|---|---|
@@ -35,6 +36,7 @@ and 10 were code that didn't yet match the design. Item 11 was built in Slice 10
 | 9 | Every "+ Add set" read the same to a screen reader. | Priya | It reads "Add a set to Walking lunge" (D-41 (3)). | `test/app/session.test.tsx` |
 | 10 | The exercise ⋯ menu had no "View history". | Will | Added; it opens the skill's page (§7.6). | `test/app/session.test.tsx` |
 | 11 | Missed workouts could only be looked at, not done, moved or skipped. Will missed two in week 1. | Will | Today's missed card offers "Do now and push the rest back", "Move this one only" and "Skip" (FR-7.6, D-46). | `src/core/schedule/shift.test.ts`, `src/services/schedule.test.ts`, `src/features/today.test.tsx`, `test/app/today.test.tsx` |
+| 12 | The swap picker listed every skill, with no suggestions for the exercise being swapped. | Will | The Skill picker has muscle and equipment filters, and a swap starts filtered to the swapped exercise's primary muscle (FR-1.4, D-49 (f)). | `test/app/session.test.tsx`, `test/app/library.test.tsx` |
 
 ### Not fixed yet
 
@@ -48,7 +50,6 @@ and 10 were code that didn't yet match the design. Item 11 was built in Slice 10
 | Beginner Strength says "Loads step up after every two-week cycle", which reads as automatic. Increases come from Cycle Reviews the lifter confirms (FR-3.8). | Sam | Template copy review, before v1.0. |
 | The top-set tip says "Pick a weight that lands on the target RPE, then log it honestly. These sets drive your 1RM suggestions." DESIGN §7.6 has different wording. | Will | Copy review (DESIGN §7.16: the product owner reviews tip copy before v1.0). |
 | "Add warm-up set" adds a row with no load or reps, so both are typed by hand. | Will | §7.6 polish: pre-fill from the first working set. |
-| The swap picker lists every skill, with no suggestions for the exercise being swapped. | Will | FR-9.4 doesn't require suggestions; Slice 13 (Skill Library). |
 | Setup step 2 names slots by week and workout only. Beginner Strength has two phases, so "Week A · Full body A" appears twice. | Sam | §7.5 polish: name the phase. |
 | Editing a past session while another is in progress updates the open session's "Last:" line but not its pre-filled loads. Loads are snapshotted at start, as designed, but it surprised Will. | Will | Watch for it in round 2. |
 

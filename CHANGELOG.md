@@ -32,6 +32,15 @@ SRS §11 (v1.0 Core Loop, v1.1 Periodisation, v1.2 Insight & Polish).
 
 ### Added
 
+- The Skill Library (build plan Slice 13, FR-1.3–1.6, FR-1.9, FR-1.10, AC-60, D-49), under More:
+  search every exercise, filter by muscle (main or secondary) and equipment, and show archived
+  ones. Create your own exercises with their muscles, equipment, tracking, load convention,
+  unilateral and main-lift flags, and load increments. Built-in exercises can change their
+  increments or be archived. Once an exercise is logged, or while a plan uses it, its tracking
+  and load convention are locked, and the editor says why; past workouts keep how they were
+  logged.
+- The exercise picker has the same search and filters. Swapping an exercise starts with others
+  for the same muscle.
 - The plan builder (build plan Slice 12, FR-1.7, FR-2.4, FR-2.6, FR-2.7, FR-2.9, FR-2.12,
   FR-2.15, AC-30, AC-53, D-48): "Build a plan", in My plans or onboarding, opens a new plan with
   one 12-week phase. Add workouts, pick exercises from the library, set each set's load type
