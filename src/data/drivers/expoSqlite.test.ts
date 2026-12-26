@@ -4,9 +4,12 @@
 // closed. A device run is still the real test.
 import * as SQLite from 'expo-sqlite';
 
-import { openDeviceDb } from './expoSqlite';
+import { openDeviceDb, rawDatabaseUri, readRawDatabase } from './expoSqlite';
 
-jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
+jest.mock('expo-sqlite', () => ({
+  openDatabaseAsync: jest.fn(),
+  defaultDatabaseDirectory: '/data/SQLite',
+}));
 
 let log: string[];
 
@@ -21,6 +24,7 @@ function handle(name: string) {
     }),
     getFirstAsync: jest.fn(async () => null),
     getAllAsync: jest.fn(async () => []),
+    serializeAsync: jest.fn(async () => new Uint8Array([1])),
     closeAsync: jest.fn(async () => {
       log.push(`${name}: close`);
     }),
@@ -119,5 +123,19 @@ describe('withExclusiveTransactionAsync (C-15, D-35)', () => {
     await expect(
       db.withExclusiveTransactionAsync((tx) => tx.withExclusiveTransactionAsync(async () => {})),
     ).rejects.toThrow(/Already inside an exclusive transaction/);
+  });
+});
+
+describe('the raw database (§4.6)', () => {
+  it('is copied on its own connection, which is always closed', async () => {
+    expect(await readRawDatabase('app.db')).toEqual(new Uint8Array([1]));
+    txn.serializeAsync.mockRejectedValueOnce(new Error('malformed'));
+    await expect(readRawDatabase('app.db')).rejects.toThrow('malformed');
+    const once = ['open new connection', 'txn: close'];
+    expect(log).toEqual([...once, ...once]);
+  });
+
+  it('has a file uri', () => {
+    expect(rawDatabaseUri('app.db')).toBe('file:///data/SQLite/app.db');
   });
 });
