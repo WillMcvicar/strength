@@ -22,3 +22,4 @@ export * from './tracking';
 export * from './week';
 export * from './reviews';
 export * from './builder';
+export * from './settings';

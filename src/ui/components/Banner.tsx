@@ -11,9 +11,11 @@ export interface BannerProps {
   icon: string;
   message: string;
   action: { label: string; onPress: () => void };
+  /** Adds a ✕, for a banner the user can wave away (FR-12.8). */
+  dismiss?: { label: string; onPress: () => void };
 }
 
-export function Banner({ tone, icon, message, action }: BannerProps) {
+export function Banner({ tone, icon, message, action, dismiss }: BannerProps) {
   const c = useColors();
   const type = useTypography();
   const look =
@@ -47,6 +49,16 @@ export function Banner({ tone, icon, message, action }: BannerProps) {
       >
         <Text style={[type.label, { color: look.accent }]}>{action.label}</Text>
       </Pressable>
+      {dismiss && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={dismiss.label}
+          onPress={dismiss.onPress}
+          style={styles.action}
+        >
+          <Text style={[type.label, { color: look.text }]}>✕</Text>
+        </Pressable>
+      )}
     </View>
   );
 }

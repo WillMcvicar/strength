@@ -82,14 +82,17 @@ jest.mock('react-native-safe-area-context', () => {
   };
 });
 
-export const mockNotifications = { scheduled: [] as { id: string; seconds?: number }[] };
+export const mockNotifications = {
+  scheduled: [] as { id: string; seconds?: number }[],
+  granted: true,
+};
 jest.mock('expo-notifications', () => ({
-  AndroidImportance: { HIGH: 4, MAX: 5 },
+  AndroidImportance: { DEFAULT: 3, HIGH: 4, MAX: 5 },
   SchedulableTriggerInputTypes: { DATE: 'date', TIME: 'timeInterval' },
   setNotificationHandler: () => {},
   setNotificationChannelAsync: async () => null,
-  getPermissionsAsync: async () => ({ granted: true }),
-  requestPermissionsAsync: async () => ({ granted: true }),
+  getPermissionsAsync: async () => ({ granted: mockNotifications.granted }),
+  requestPermissionsAsync: async () => ({ granted: mockNotifications.granted }),
   scheduleNotificationAsync: async (req: { trigger?: { seconds?: number } }) => {
     const id = `n${mockNotifications.scheduled.length + 1}`;
     mockNotifications.scheduled.push({ id, seconds: req.trigger?.seconds });
@@ -109,6 +112,73 @@ jest.mock('expo-haptics', () => ({
 jest.mock('expo-keep-awake', () => ({
   activateKeepAwakeAsync: async () => {},
   deactivateKeepAwake: async () => {},
+}));
+
+/** The phone's files, and what the share sheet and file picker were given (FR-12.7). */
+export const mockFiles = {
+  files: new Map<string, string | Uint8Array>(),
+  shared: [] as string[],
+  /** The uri the file picker returns; null cancels it. */
+  picks: null as string | null,
+  /** The phone has run out of space. */
+  full: false,
+};
+jest.mock('expo-file-system', () => {
+  const join = (parts: (string | { uri: string })[]) =>
+    parts.map((p) => (typeof p === 'string' ? p : p.uri)).join('/');
+  class File {
+    uri: string;
+    constructor(...parts: (string | { uri: string })[]) {
+      this.uri = join(parts);
+    }
+    get name() {
+      return this.uri.split('/').at(-1)!;
+    }
+    get exists() {
+      return mockFiles.files.has(this.uri);
+    }
+    create() {
+      mockFiles.files.set(this.uri, '');
+    }
+    write(contents: string | Uint8Array) {
+      if (mockFiles.full) throw new Error('No space left');
+      mockFiles.files.set(this.uri, contents);
+    }
+    async text() {
+      const contents = mockFiles.files.get(this.uri);
+      if (typeof contents !== 'string') throw new Error(`No file at ${this.uri}`);
+      return contents;
+    }
+    delete() {
+      mockFiles.files.delete(this.uri);
+    }
+  }
+  class Directory {
+    uri: string;
+    constructor(...parts: (string | { uri: string })[]) {
+      this.uri = join(parts);
+    }
+    get exists() {
+      return this.list().length > 0;
+    }
+    create() {}
+    list() {
+      return [...mockFiles.files.keys()]
+        .filter((uri) => uri.startsWith(`${this.uri}/`))
+        .map((uri) => new File(uri));
+    }
+  }
+  return { File, Directory, Paths: { cache: 'cache', document: 'document' } };
+});
+jest.mock('expo-sharing', () => ({
+  isAvailableAsync: async () => true,
+  shareAsync: async (uri: string) => void mockFiles.shared.push(uri),
+}));
+jest.mock('expo-document-picker', () => ({
+  getDocumentAsync: async () =>
+    mockFiles.picks === null
+      ? { canceled: true, assets: null }
+      : { canceled: false, assets: [{ uri: mockFiles.picks }] },
 }));
 
 // ── Routes ───────────────────────────────────────────────────────────────────────────────────
@@ -209,6 +279,21 @@ const routes: { pattern: RegExp; load: () => ComponentType; params: string[] }[]
     pattern: /^\/library\/([^/?]+)$/,
     load: () => require('../../../app/library/[id]').default,
     params: ['id'],
+  },
+  {
+    pattern: /^\/settings$/,
+    load: () => require('../../../app/settings/index').default,
+    params: [],
+  },
+  {
+    pattern: /^\/settings\/disclaimer$/,
+    load: () => require('../../../app/settings/disclaimer').default,
+    params: [],
+  },
+  {
+    pattern: /^\/settings\/notices$/,
+    load: () => require('../../../app/settings/notices').default,
+    params: [],
   },
 ];
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -318,6 +403,11 @@ export class Phone {
   static async install(persona: string): Promise<Phone> {
     mockNav.pending.length = 0;
     mockNotifications.scheduled.length = 0;
+    mockNotifications.granted = true;
+    mockFiles.files.clear();
+    mockFiles.shared.length = 0;
+    mockFiles.picks = null;
+    mockFiles.full = false;
     useRestTimerStore.setState({ endsAt: null, notificationId: null, alerts: false });
     return new Phone(await openMigratedTestDb(), persona);
   }

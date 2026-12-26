@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Document version** | 1.9 (Skill Library) |
-| **Date** | 20 December 2026 |
+| **Document version** | 1.10 (Settings and data safety) |
+| **Date** | 27 December 2026 |
 | **Status** | Approved for the design phase |
 | **Platform** | iOS + Android (React Native, Expo) |
 | **Licence** | MIT (open source) |
@@ -496,7 +496,7 @@ The app goes beyond the Notion version by letting the user choose from plan temp
 - **FR-12.7** **Export all data** to JSON as a backup, and **import** it back (see NFR-4).
 - **FR-12.8** **Backup status and reminder:**
   - Settings shows the date of the last export, and whether device backup is expected to include app data.
-  - If there has been no export for 30 days and an active plan exists, the Today screen shows a gentle, dismissible reminder, at most once a month.
+  - If there has been no export for 30 days and an active plan exists, the Today screen shows a gentle, dismissible reminder, at most once a month. For a user who has never exported, the 30 days count from the end of onboarding.
   - Onboarding includes a one-line note: "Your data lives on this phone — keep phone backups on or export regularly."
 - **FR-12.9** **Automatic cloud backup (no login):** the user can switch on automatic backups to **their own** cloud storage (iCloud Drive on iOS, Google Drive on Android).
   - **When it runs:**
@@ -691,14 +691,14 @@ Suggested bottom tabs: **Today · Week · Plans · Progress · More** (More hold
 - **NFR-4 Data safety:**
   - Local data persists across app updates, and schema changes use versioned migrations.
   - The v1 backup path is **JSON export and import**, with no server involved.
-  - **Export** includes `schemaVersion`, `seedVersion` and `appVersion`.
+  - **Export** includes `schemaVersion`, `seedVersion` and `appVersion`. It also includes the user's changes to built-in skills (load increments and archive flag, FR-1.3).
   - **Import rules:**
     - validates the file against the schema
     - migrates files from older schema versions
     - rejects files from a newer schema or seed version with a clear message
     - restores rows that reference each other (e.g. sessions and planned workouts) without integrity errors
     - replaces all local data only after the user confirms
-    - automatically creates a backup export of the current data first
+    - automatically creates a backup export of the current data first, saved inside the app. The latest one is kept, and Settings can share it
   - Export uses the OS share sheet, so the user can save the file to iCloud Drive, Google Drive, Files or email.
   - **Storage model:** all data lives in a local SQLite database. **No login or account is needed** to store plans, sessions, completions or PRs.
   - **OS backups:** the database must be included in the phone's own backups.
@@ -1282,3 +1282,4 @@ See §8 Future Considerations.
 | 1.7 | 17 Dec 2026 | Cycle Review details (design decision D-47): FR-3.5 suggests at least one load increment when a percentage or fixed rule would round back to the current 1RM. New acceptance criterion AC-72 (v1.0). |
 | 1.8 | 18 Dec 2026 | Plan builder (design decision D-48): FR-2.4 gives a new plan the estimated rule with a +2.5% fallback; FR-2.12 lets a draft's deload be removed; new FR-4.16 deletes any plan, keeping its history and PRs (v1.0). No acceptance-criterion changes. |
 | 1.9 | 20 Dec 2026 | Skill Library (design decision D-49): FR-1.3 fixes a built-in skill's fields apart from its increments and archive flag, and makes names unique; FR-1.4's muscle filter matches secondary muscles too; FR-1.10 also locks tracking type and load convention while a draft or running plan uses the skill. No acceptance-criterion changes. |
+| 1.10 | 27 Dec 2026 | Settings and data safety (design decision D-50): FR-12.8 counts the 30 days from the end of onboarding when nothing has been exported; NFR-4 keeps the automatic pre-import backup inside the app, and exports the user's changes to built-in skills. No acceptance-criterion changes. |

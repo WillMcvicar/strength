@@ -41,13 +41,14 @@ async function cancel(id: string | null): Promise<void> {
 }
 
 async function schedule(endsAt: string): Promise<string | null> {
-  if (!(await allowed())) return null;
+  // The channel comes first: Android 13 and later show no permission prompt without one.
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL, {
       name: 'Rest timer',
       importance: Notifications.AndroidImportance.HIGH,
-    });
+    }).catch(() => null);
   }
+  if (!(await allowed())) return null;
   return Notifications.scheduleNotificationAsync({
     content: { title: 'Rest over', body: 'Time for your next set.' },
     trigger: {

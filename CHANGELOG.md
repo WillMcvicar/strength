@@ -32,6 +32,16 @@ SRS §11 (v1.0 Core Loop, v1.1 Periodisation, v1.2 Insight & Polish).
 
 ### Added
 
+- Settings (build plan Slice 14, FR-12.1–12.6, FR-5.3, FR-6.2, D-50), under More: units and default
+  load increments, default rest, week start, keeping the screen on, a workout-day reminder at a
+  time you pick, rest alerts, a light or dark theme, tips, and About with the disclaimer and
+  open-source notices.
+- Backups (FR-12.7, FR-12.8, NFR-4, AC-41, AC-45, AC-69, D-50): export everything to a file, and
+  import it again on any phone. An import shows what the file holds and asks first, and keeps a
+  copy of the data it replaces. A file that is damaged or from a newer version changes nothing.
+  Today reminds you to back up after 30 days without an export.
+- "Export raw database" on the screen shown when the data can't be opened (DESIGN §4.6).
+- The first deload week explains itself with a one-time tip on Today (FR-6.2).
 - The Skill Library (build plan Slice 13, FR-1.3–1.6, FR-1.9, FR-1.10, AC-60, D-49), under More:
   search every exercise, filter by muscle (main or secondary) and equipment, and show archived
   ones. Create your own exercises with their muscles, equipment, tracking, load convention,

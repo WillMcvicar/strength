@@ -1,15 +1,16 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useResetAppData } from '@/features/devTools';
 import { lateBySec, useRestTimerSpike } from '@/features/restTimerSpike';
 import { Button } from '@/ui/components/Button';
+import { LinkRow } from '@/ui/components/LinkRow';
 import { useColors } from '@/ui/theme';
-import { radius, spacing, touch } from '@/ui/tokens';
+import { radius, spacing } from '@/ui/tokens';
 import { useTypography } from '@/ui/typography';
 
-// More (DESIGN §7.1): History, the Skill Library, then Settings when Slice 14 builds it.
+// More (DESIGN §7.1): History, the Skill Library and Settings.
 // Development builds add the tools that make testing the launch flow bearable.
 export default function MoreScreen() {
   const c = useColors();
@@ -23,6 +24,7 @@ export default function MoreScreen() {
         </Text>
         <LinkRow label="History" onPress={() => router.push('/history')} />
         <LinkRow label="Skill Library" onPress={() => router.push('/library')} />
+        <LinkRow label="Settings" onPress={() => router.push('/settings')} />
         {__DEV__ && (
           <>
             <DevTools />
@@ -31,22 +33,6 @@ export default function MoreScreen() {
         )}
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-function LinkRow({ label, onPress }: { label: string; onPress: () => void }) {
-  const c = useColors();
-  const type = useTypography();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={[styles.link, { backgroundColor: c.surface, borderColor: c.line }]}
-    >
-      <Text style={[type.body, styles.grow, { color: c.ink }]}>{label}</Text>
-      <Text style={[type.title, { color: c.inkMuted }]}>›</Text>
-    </Pressable>
   );
 }
 
@@ -124,13 +110,4 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.screen, gap: spacing.cardGap },
   card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.card, gap: spacing.sm },
-  link: {
-    minHeight: touch.min,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: radius.card,
-    padding: spacing.card,
-  },
-  grow: { flexGrow: 1 },
 });

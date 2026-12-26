@@ -86,3 +86,22 @@ function refuseNested(): Promise<void> {
     new Error('Already inside an exclusive transaction: pass `tx` on instead of opening another.'),
   );
 }
+
+/**
+ * The database file as it is, for "Export raw database" on the launch failure screen (§4.6). SQLite
+ * copies it, so changes still in the write-ahead log are included. It runs no migrations.
+ */
+export async function readRawDatabase(databaseName: string): Promise<Uint8Array> {
+  const connection = await SQLite.openDatabaseAsync(databaseName, { useNewConnection: true });
+  try {
+    return await connection.serializeAsync();
+  } finally {
+    await connection.closeAsync();
+  }
+}
+
+/** Where the database file is, for when SQLite can't read it at all. */
+export function rawDatabaseUri(databaseName: string): string {
+  const path = `${SQLite.defaultDatabaseDirectory}/${databaseName}`;
+  return path.startsWith('file://') ? path : `file://${path}`;
+}

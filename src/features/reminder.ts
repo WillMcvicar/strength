@@ -1,7 +1,6 @@
 // The workout-day reminder (FR-12.5, DESIGN §2.6): one local notification for the next day with a
 // workout, at the chosen time. It is rescheduled after reconcile and after every schedule change,
-// under one fixed identifier, so a new one replaces the last. The switch and time come with
-// Settings (Slice 14); until then `reminder_enabled` is off and this only clears any old one.
+// under one fixed identifier, so a new one replaces the last. Settings has the switch and the time.
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
@@ -24,12 +23,7 @@ export async function syncWorkoutReminder(
   const reminder = await readReminder(db, today, nowTime);
   await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => {});
   if (!reminder) return null;
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CHANNEL, {
-      name: 'Workout reminders',
-      importance: Notifications.AndroidImportance.DEFAULT,
-    }).catch(() => null);
-  }
+  await ensureChannel();
   await Notifications.scheduleNotificationAsync({
     identifier: REMINDER_ID,
     content: { title: 'Workout today', body: reminder.names.join(' and ') },
@@ -40,6 +34,26 @@ export async function syncWorkoutReminder(
     },
   }).catch(() => null);
   return reminder;
+}
+
+async function ensureChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(CHANNEL, {
+    name: 'Workout reminders',
+    importance: Notifications.AndroidImportance.DEFAULT,
+  }).catch(() => null);
+}
+
+/** Asked when reminders are turned on, not at launch (§2.6). False if the user said no. */
+export async function allowReminders(): Promise<boolean> {
+  try {
+    // Android 13 and later show no permission prompt until a channel exists.
+    await ensureChannel();
+    if ((await Notifications.getPermissionsAsync()).granted) return true;
+    return (await Notifications.requestPermissionsAsync()).granted;
+  } catch {
+    return false;
+  }
 }
 
 async function readReminder(db: Db, today: LocalDate, nowTime: string): Promise<Reminder | null> {

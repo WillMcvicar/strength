@@ -3,11 +3,14 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useBackupReminder, useExport } from '@/features/backup';
 import { takeLaunchReopen } from '@/features/launch';
 import { usePendingReview } from '@/features/reviews';
 import { useSamplePlan } from '@/features/samplePlan';
 import { useScheduleActions } from '@/features/schedule';
+import { useDismissTip } from '@/features/tips';
 import {
+  DELOAD_TIP,
   useStartWorkout,
   useToday,
   type InProgressView,
@@ -22,6 +25,7 @@ import { MissedCard } from '@/ui/components/MissedCard';
 import { PlanRibbon } from '@/ui/components/PlanRibbon';
 import { ProgressMeter } from '@/ui/components/ProgressMeter';
 import { ScheduleSheets, type ScheduleRequest } from '@/ui/components/ScheduleSheets';
+import { TipCard } from '@/ui/components/TipCard';
 import { MainCard } from '@/ui/components/TodayCard';
 import { WeekStrip } from '@/ui/components/WeekStrip';
 import { formatTime } from '@/ui/format';
@@ -32,7 +36,7 @@ import { useTypography } from '@/ui/typography';
 // Today (FR-7, DESIGN §7.2): one main card, chosen by `todayCard` in src/core, under the plan
 // ribbon and progress meter. Missed workouts get a card above it (FR-7.6, C-14), and today's
 // workout a ⋯ menu to move, skip or push the rest back. A pending review's banner sits above
-// them (FR-7.2a); the backup reminder's arrives with Slice 14.
+// them (FR-7.2a), then the backup reminder's (FR-12.8).
 
 export default function TodayScreen() {
   const c = useColors();
@@ -42,6 +46,9 @@ export default function TodayScreen() {
   const reviewId = pending.status === 'ready' && pending.review ? pending.review.reviewId : null;
   const { start, startAdHoc, starting } = useStartWorkout();
   const schedule = useScheduleActions();
+  const backup = useBackupReminder();
+  const { exportData } = useExport();
+  const dismissTip = useDismissTip();
   const [message, setMessage] = useState<string | null>(null);
   const [request, setRequest] = useState<ScheduleRequest>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -63,6 +70,12 @@ export default function TodayScreen() {
     } else {
       setMessage(result.message);
     }
+  };
+
+  // FR-12.8: a finished export clears the banner by itself.
+  const exportFromBanner = async () => {
+    const outcome = await exportData();
+    if (outcome) setMessage(outcome.ok ? null : outcome.message);
   };
 
   if (view.status === 'loading') return null;
@@ -97,6 +110,18 @@ export default function TodayScreen() {
               onPress: () => router.push(`/review/${pending.review!.reviewId}`),
             }}
           />
+        )}
+        {backup.due && (
+          <Banner
+            tone="info"
+            icon="⚑"
+            message="Back up your data"
+            action={{ label: 'Export', onPress: () => void exportFromBanner() }}
+            dismiss={{ label: 'Dismiss backup reminder', onPress: () => void backup.dismiss() }}
+          />
+        )}
+        {plan?.deloadTip && (
+          <TipCard tip={DELOAD_TIP} onDismiss={() => void dismissTip(DELOAD_TIP)} />
         )}
         {message && (
           <Text accessibilityRole="alert" style={[type.body, { color: c.plateRedText }]}>

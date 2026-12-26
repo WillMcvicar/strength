@@ -3,8 +3,8 @@
 
 // drizzle-kit's `.sql` migrations load as strings (see test/sqlTransform.js and babel.config.js).
 const sqlMigrations = {
-  moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'sql'],
-  transform: { '\\.sql$': '<rootDir>/test/sqlTransform.js' },
+  moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'sql', 'md'],
+  transform: { '\\.(sql|md)$': '<rootDir>/test/sqlTransform.js' },
 };
 
 /** @type {import('jest').Config} */
