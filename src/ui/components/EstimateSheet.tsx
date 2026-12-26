@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { toDisplay, toKg, type Unit } from '@/core';
-import { useEstimate } from '@/features/estimateOneRm';
+import { useEstimate, type EstimateInput } from '@/features/estimateOneRm';
 
 import { useColors } from '../theme';
 import { radius, spacing, touch } from '../tokens';
@@ -44,8 +44,8 @@ export interface EstimateSheetProps {
   unit: Unit;
   increment: number;
   onClose: () => void;
-  /** The confirmed 1RM, in stored kilograms (DESIGN §3.1). */
-  onUse: (oneRmKg: number) => void;
+  /** The confirmed 1RM and the test set, in stored kilograms (DESIGN §3.1). */
+  onUse: (oneRmKg: number, set: EstimateInput) => void;
 }
 
 export function EstimateSheet({
@@ -175,9 +175,14 @@ export function EstimateSheet({
           ) : (
             <Button
               label="Use this"
-              disabled={!(Number(confirmed) > 0)}
+              disabled={!(Number(confirmed) > 0) || reps === null || rpe === null}
               onPress={() => {
-                onUse(toKg(Number(confirmed), unit));
+                if (reps === null || rpe === null) return;
+                onUse(toKg(Number(confirmed), unit), {
+                  loadKg: toKg(Number(load), unit),
+                  reps,
+                  rpe,
+                });
                 close();
               }}
             />

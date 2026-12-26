@@ -10,9 +10,9 @@ No accounts, no backend, no tracking, no ads, no paywalls. All data lives on the
 
 ## Status
 
-Slices 0–3 of 15 are done ([docs/BUILD_PLAN.md](docs/BUILD_PLAN.md)): tooling and CI, the core
-training maths, the SQLite schema and repositories, and the schedule engine, all tested with no UI.
-The screens start at Slice 4.
+Every v1.0 feature is built and tested. What remains before the store release is in
+[docs/BUILD_PLAN.md](docs/BUILD_PLAN.md), Slice 15: final template exercises, checks on real phones,
+and the beta tests.
 
 ## Why I built this
 
@@ -30,7 +30,7 @@ be green (SRS §1.4).
 
 ## Screenshots
 
-_Pending — the UI starts at Slice 4 ([docs/BUILD_PLAN.md](docs/BUILD_PLAN.md))._
+_Pending — to be taken on a phone before the v1.0 release._
 
 ## Stack
 
@@ -46,6 +46,7 @@ Drizzle · Jest (Node + jest-expo projects) · Node 22 · MIT licensed.
 | [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) | The build order — **when**, as 16 vertical slices with exit checks and status. |
 | [docs/SETUP.md](docs/SETUP.md) | One-time repository setup and the working rhythm. |
 | [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) | Manual on-device checks before a store build. |
+| [docs/PRIVACY.md](docs/PRIVACY.md) | The privacy policy: the app collects no data. |
 | [CLAUDE.md](CLAUDE.md) | Always-loaded instructions for Claude Code. |
 | [CHANGELOG.md](CHANGELOG.md) | Released changes. |
 

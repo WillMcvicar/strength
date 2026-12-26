@@ -7,6 +7,7 @@ import { count } from '../../test/db/rows';
 import { idSequence } from '../../test/fixtures/ids';
 import type { ServiceContext } from './context';
 import { createPlanFromTemplate } from './createPlanFromTemplate';
+import { deletePlan } from './deletePlan';
 import { recordEstimatedOneRm } from './recordEstimatedOneRm';
 import { startPlan } from './startPlan';
 
@@ -16,6 +17,9 @@ const ONE_RMS = {
   skill_deadlift: 140,
   skill_overhead_press: 55,
 };
+
+/** AC-25's set: 100 × (1 + 5/30) = 116.67, which rounds to 117.5. */
+const SET = { loadKg: 100, reps: 3, rpe: 8 };
 
 let db: Db;
 let repos: Repositories;
@@ -41,7 +45,11 @@ describe('FR-3.3a the confirmed estimate', () => {
   it('writes a setup_estimate row and pre-fills the plan skill', async () => {
     const planId = await draft();
     expect(
-      await recordEstimatedOneRm(db, { planId, skillId: 'skill_back_squat', oneRmKg: 117.5 }, ctx),
+      await recordEstimatedOneRm(
+        db,
+        { planId, skillId: 'skill_back_squat', oneRmKg: 117.5, set: SET },
+        ctx,
+      ),
     ).toEqual({ ok: true });
 
     const rows = await repos.oneRepMax.listByPlan(planId);
@@ -52,7 +60,7 @@ describe('FR-3.3a the confirmed estimate', () => {
       source: 'setup_estimate',
       planId,
       effectiveFromWeekIndex: 1,
-      estimateSessionId: null,
+      estimateSessionId: expect.any(String),
       setAt: ctx.now,
     });
 
@@ -64,13 +72,21 @@ describe('FR-3.3a the confirmed estimate', () => {
 
   it('stores the value the user confirmed, even when they edited the estimate', async () => {
     const planId = await draft();
-    await recordEstimatedOneRm(db, { planId, skillId: 'skill_back_squat', oneRmKg: 120 }, ctx);
+    await recordEstimatedOneRm(
+      db,
+      { planId, skillId: 'skill_back_squat', oneRmKg: 120, set: SET },
+      ctx,
+    );
     expect((await repos.oneRepMax.listByPlan(planId))[0]?.oneRmKg).toBe(120);
   });
 
   it('C-13: startPlan adds no second row for a skill the estimate already set', async () => {
     const planId = await draft();
-    await recordEstimatedOneRm(db, { planId, skillId: 'skill_back_squat', oneRmKg: 110 }, ctx);
+    await recordEstimatedOneRm(
+      db,
+      { planId, skillId: 'skill_back_squat', oneRmKg: 110, set: SET },
+      ctx,
+    );
 
     const started = await startPlan(db, { planId, startDate: '2026-09-21', oneRms: ONE_RMS }, ctx);
     expect(started.ok).toBe(true);
@@ -85,7 +101,11 @@ describe('FR-3.3a the confirmed estimate', () => {
 
   it('a later edit in setup does write a plan_setup row (C-13)', async () => {
     const planId = await draft();
-    await recordEstimatedOneRm(db, { planId, skillId: 'skill_back_squat', oneRmKg: 110 }, ctx);
+    await recordEstimatedOneRm(
+      db,
+      { planId, skillId: 'skill_back_squat', oneRmKg: 110, set: SET },
+      ctx,
+    );
     await startPlan(
       db,
       { planId, startDate: '2026-09-21', oneRms: { ...ONE_RMS, skill_back_squat: 115 } },
@@ -102,11 +122,61 @@ describe('FR-3.3a the confirmed estimate', () => {
   });
 });
 
+describe('FR-3.3a step 5: the test set is saved as a session', () => {
+  const record = async (planId: string, set = SET) =>
+    recordEstimatedOneRm(db, { planId, skillId: 'skill_back_squat', oneRmKg: 117.5, set }, ctx);
+
+  it('is a finished "1RM estimate" session, linked from the 1RM history', async () => {
+    const planId = await draft();
+    await record(planId);
+    const sessionId = (await repos.oneRepMax.listByPlan(planId))[0]!.estimateSessionId!;
+    expect(await repos.sessions.get(sessionId)).toMatchObject({
+      name: '1RM estimate',
+      kind: 'one_rm_estimate',
+      status: 'completed',
+      planId: null,
+      localDate: '2026-09-16',
+      totalVolumeKg: 300,
+    });
+    const [logged] = await repos.sessions.exercises(sessionId);
+    expect(logged!.exercise).toMatchObject({ skillId: 'skill_back_squat', isMainLift: true });
+    expect(logged!.sets).toEqual([
+      expect.objectContaining({ loadKg: 100, reps: 3, rpe: 8, status: 'completed' }),
+    ]);
+  });
+
+  it('counts for PRs (FR-10)', async () => {
+    await record(await draft());
+    expect(await count(db, 'personal_record', "type = 'heaviest' AND value = 100")).toBe(1);
+  });
+
+  it('leaves the 1RMs open to edit, and stays when the draft is deleted (FR-3.3b, §8.1)', async () => {
+    const planId = await draft();
+    await record(planId);
+    expect(await record(planId)).toEqual({ ok: true });
+    await deletePlan(db, { planId }, ctx);
+    expect(await count(db, 'session', "kind = 'one_rm_estimate'")).toBe(2);
+  });
+
+  it.each([
+    ['six reps', { ...SET, reps: 6 }],
+    ['an RPE under 7', { ...SET, rpe: 6.5 }],
+    ['no weight', { ...SET, loadKg: 0 }],
+  ])('refuses %s, and writes nothing', async (_name, set) => {
+    expect(await record(await draft(), set)).toEqual({ ok: false, reason: 'bad_set' });
+    expect(await count(db, 'session')).toBe(0);
+  });
+});
+
 describe('FR-3.3a rejections, which write nothing', () => {
   it.each([0, -5])('refuses a 1RM of %s', async (oneRmKg) => {
     const planId = await draft();
     expect(
-      await recordEstimatedOneRm(db, { planId, skillId: 'skill_back_squat', oneRmKg }, ctx),
+      await recordEstimatedOneRm(
+        db,
+        { planId, skillId: 'skill_back_squat', oneRmKg, set: SET },
+        ctx,
+      ),
     ).toEqual({ ok: false, reason: 'bad_one_rm' });
     expect(await count(db, 'one_rep_max_history')).toBe(0);
   });
@@ -116,12 +186,16 @@ describe('FR-3.3a rejections, which write nothing', () => {
     expect(
       await recordEstimatedOneRm(
         db,
-        { planId: 'nope', skillId: 'skill_back_squat', oneRmKg: 110 },
+        { planId: 'nope', skillId: 'skill_back_squat', oneRmKg: 110, set: SET },
         ctx,
       ),
     ).toEqual({ ok: false, reason: 'not_found' });
     expect(
-      await recordEstimatedOneRm(db, { planId, skillId: 'skill_plank', oneRmKg: 110 }, ctx),
+      await recordEstimatedOneRm(
+        db,
+        { planId, skillId: 'skill_plank', oneRmKg: 110, set: SET },
+        ctx,
+      ),
     ).toEqual({ ok: false, reason: 'not_in_plan' });
     expect(await count(db, 'one_rep_max_history')).toBe(0);
   });
@@ -130,7 +204,11 @@ describe('FR-3.3a rejections, which write nothing', () => {
     const planId = await draft();
     await startPlan(db, { planId, startDate: '2026-09-21', oneRms: ONE_RMS }, ctx);
     expect(
-      await recordEstimatedOneRm(db, { planId, skillId: 'skill_back_squat', oneRmKg: 120 }, ctx),
+      await recordEstimatedOneRm(
+        db,
+        { planId, skillId: 'skill_back_squat', oneRmKg: 120, set: SET },
+        ctx,
+      ),
     ).toEqual({ ok: false, reason: 'not_draft' });
   });
 });

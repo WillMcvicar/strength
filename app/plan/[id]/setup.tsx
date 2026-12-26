@@ -326,10 +326,11 @@ function OneRmRow({
         unit={unit}
         increment={increment}
         onClose={() => setEstimating(false)}
-        onUse={(oneRmKg) => {
+        onUse={(oneRmKg, set) => {
           onChange(String(round(toDisplay(oneRmKg, unit))));
-          // FR-3.3a step 5: the confirmed value is written to 1RM history as `setup_estimate`.
-          void record({ planId, skillId, oneRmKg });
+          // FR-3.3a step 5: the confirmed value is written to 1RM history as `setup_estimate`, and
+          // the test set is saved as a session of its own.
+          void record({ planId, skillId, oneRmKg, set });
         }}
       />
     </View>
