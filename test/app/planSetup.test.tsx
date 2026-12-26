@@ -32,6 +32,8 @@ jest.mock('@/features/estimateOneRm', () => ({
 
 const start = jest.fn(async () => null);
 const record = jest.fn(async () => true);
+/** The test set both estimate tests log. */
+const SET = { loadKg: 100, reps: 3, rpe: 8 };
 const show = (view: PlanSetupScreenView) => jest.mocked(usePlanSetup).mockReturnValue(view);
 
 const SETUP: PlanSetupView = {
@@ -236,6 +238,7 @@ describe('FR-3.3 step 3, the 1RMs', () => {
       planId: 'plan',
       skillId: 'skill_bench_press',
       oneRmKg: 117.5,
+      set: SET,
     });
     expect(screen.getByLabelText('Bench press one rep max in kg')).toHaveDisplayValue('117.5');
   });
@@ -263,6 +266,7 @@ describe('FR-3.3 step 3, the 1RMs', () => {
       planId: 'plan',
       skillId: 'skill_bench_press',
       oneRmKg: 120,
+      set: SET,
     });
     expect(screen.getByLabelText('Bench press one rep max in kg')).toHaveDisplayValue('120');
   });

@@ -3,7 +3,10 @@
 import { useCallback, useMemo, useState } from 'react';
 
 import { validateEstimateSet, type EstimateRejection, type Unit } from '@/core';
-import { recordEstimatedOneRm } from '@/services/recordEstimatedOneRm';
+import {
+  recordEstimatedOneRm,
+  type RecordEstimatedOneRmInput,
+} from '@/services/recordEstimatedOneRm';
 
 import { useDb } from './database';
 import { serviceContext } from './serviceContext';
@@ -54,13 +57,13 @@ export function useEstimate(
 }
 
 export function useRecordEstimate(): {
-  record: (args: { planId: string; skillId: string; oneRmKg: number }) => Promise<boolean>;
+  record: (args: RecordEstimatedOneRmInput) => Promise<boolean>;
   busy: boolean;
 } {
   const db = useDb();
   const [busy, setBusy] = useState(false);
   const record = useCallback(
-    async (args: { planId: string; skillId: string; oneRmKg: number }) => {
+    async (args: RecordEstimatedOneRmInput) => {
       setBusy(true);
       try {
         return (await recordEstimatedOneRm(db, args, serviceContext())).ok;
