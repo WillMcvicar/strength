@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { appendFileSync, mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import type { ComponentType, ReactNode } from 'react';
+import { StyleSheet, type ViewStyle } from 'react-native';
 
 import type { Db } from '@/data/db';
 import { liveDb, type LiveDb } from '@/data/live';
@@ -367,6 +368,37 @@ export function dumpScreen(): string {
   const out: string[] = [];
   for (const n of Array.isArray(json) ? json : json ? [json] : []) walk(n, out, 0);
   return out.join('\n');
+}
+
+// ── Accessibility audit (§7.17) ──────────────────────────────────────────────────────────────
+
+const TARGET = 48;
+
+/** Controls on screen with no role, no name, or a target under 48 dp high or wide. */
+export function auditControls(): string[] {
+  const problems: string[] = [];
+  const visit = (n: Node | string) => {
+    if (typeof n === 'string') return;
+    const p = n.props ?? {};
+    if (n.type === 'Modal' && p.visible === false) return;
+    if (typeof p.onClick === 'function' && p.accessible !== false) {
+      const name = ((p.accessibilityLabel as string | undefined) ?? textOf(n)).trim();
+      const style = (StyleSheet.flatten(p.style as ViewStyle) ?? {}) as ViewStyle;
+      const least = (...sizes: unknown[]) =>
+        Math.max(0, ...sizes.filter((v): v is number => typeof v === 'number'));
+      const height = least(style.height, style.minHeight);
+      const width = least(style.width, style.minWidth);
+      if (!p.accessibilityRole && !p.role) problems.push(`no role: "${name}"`);
+      if (!/[\p{L}\p{N}]/u.test(name)) problems.push(`no name: "${name}"`);
+      if (height < TARGET) problems.push(`${height} dp high: "${name}"`);
+      // Without a width a control stretches or wraps its text, so only a set one is checked.
+      if (width > 0 && width < TARGET) problems.push(`${width} dp wide: "${name}"`);
+    }
+    for (const c of n.children ?? []) visit(c);
+  };
+  const json = screen.toJSON() as Node | Node[] | null;
+  for (const n of Array.isArray(json) ? json : json ? [json] : []) visit(n);
+  return problems;
 }
 
 // ── The device ───────────────────────────────────────────────────────────────────────────────
