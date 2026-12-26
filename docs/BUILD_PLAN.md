@@ -29,7 +29,7 @@ can be checked. Its "Done when" check must pass before the next slice starts.
 | 11 | Cycle Review and Final Review | **Done** |
 | 12 | Plan builder | **Done** |
 | 13 | Skill Library | **Done** |
-| 14 | Settings and data safety | |
+| 14 | Settings and data safety | **Done** |
 | 15 | Release hardening and v1.0 | |
 
 ---
@@ -309,6 +309,15 @@ About → Disclaimer, and the "Export raw database" option on the launch failure
 
 - **IDs:** FR-12.1–12.8, FR-5.3, FR-6.2, NFR-4 import rules, DESIGN §4.6 (raw export). AC-41,
   AC-42, AC-45 (the backup reminder on Today), AC-69.
+- **Built:** AC-41 and AC-69 run on Beginner Strength after two weeks of logged training
+  (`src/services/backup.test.ts`): a full round trip, an older file, a newer one, and damaged files
+  that leave the current data as it was. AC-42 is in `src/services/timeZones.test.ts`. AC-45 and
+  every setting run through the real screens (`test/app/settings.test.tsx`).
+- **Decided while building** (recorded as D-50, with SRS 1.10): where the pre-import backup goes,
+  changes to built-in exercises travel in the file, and the reminder counts from onboarding.
+- **Also here:** the first deload's tip (FR-6.2), which had copy but was never shown.
+- **Still to check on a phone:** the share sheet, file picker, notification permission and raw
+  database export. Tests use fakes for these.
 
 ### Slice 15 — Release hardening and v1.0
 
