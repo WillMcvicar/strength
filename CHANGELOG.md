@@ -10,6 +10,9 @@ SRS §11 (v1.0 Core Loop, v1.1 Periodisation, v1.2 Insight & Polish).
 
 ### Changed
 
+- "Estimate it for me" saves the test set in History as a "1RM estimate" workout, and it counts for
+  PRs (FR-3.3a).
+- The app is named "Workout Planner" on the home screen.
 - Gym-test findings, round 1 (D-45, `docs/GYM_TEST.md`). Three simulated lifters used the app
   through a week each, and these changes followed:
   - The number keypad shows the pre-filled value selected, and the first key replaces it.
@@ -41,6 +44,7 @@ SRS §11 (v1.0 Core Loop, v1.1 Periodisation, v1.2 Insight & Polish).
   copy of the data it replaces. A file that is damaged or from a newer version changes nothing.
   Today reminds you to back up after 30 days without an export.
 - "Export raw database" on the screen shown when the data can't be opened (DESIGN §4.6).
+- A privacy policy, `docs/PRIVACY.md` (NFR-13).
 - The first deload week explains itself with a one-time tip on Today (FR-6.2).
 - The Skill Library (build plan Slice 13, FR-1.3–1.6, FR-1.9, FR-1.10, AC-60, D-49), under More:
   search every exercise, filter by muscle (main or secondary) and equipment, and show archived
