@@ -68,6 +68,8 @@ export interface TodayPlanView {
   currentWeek: number;
   progress: Pick<PlanProgress, 'currentWeek' | 'totalWeeks' | 'pctSessions' | 'adherence'>;
   week: { date: LocalDate; status: StripStatus }[];
+  /** The first deload week, until its one-time tip is dismissed (FR-6.2). */
+  deloadTip: boolean;
 }
 
 /** A missed workout on the missed card (FR-7.6, C-14). */
@@ -98,6 +100,8 @@ export type TodayView =
       /** The plan's last day has passed with missed workouts (FR-4.14, §7.2). */
       ended: boolean;
     };
+
+export const DELOAD_TIP = 'tip_first_deload';
 
 /** `today` is injectable for tests; the app reads the device clock. */
 export function useToday(today: LocalDate = clockToday()): TodayView {
@@ -157,6 +161,10 @@ async function readToday(
     currentWeek: planProgress.currentWeek,
     progress: planProgress,
     week: weekDays(workouts, today, settings.weekStart, plan, inProgressWorkoutId),
+    deloadTip:
+      position.phase.type === 'deload' &&
+      settings.tipsEnabled &&
+      !settings.seenTips.includes(DELOAD_TIP),
   };
 
   let cardView: TodayCardView;

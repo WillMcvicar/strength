@@ -2,14 +2,16 @@
 // The launch gate (DESIGN §4.6, §6.3, §7.1): the database opens and the fonts load before any
 // screen renders, a failed migration blocks the app with a plain-words message, and the
 // disclaimer comes before everything else until it is acknowledged (FR-5).
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useFonts } from 'expo-font';
 
 import RootLayout from '../../app/_layout';
+import { exportRawDatabase } from '@/features/backup';
 import { useOpenDatabase } from '@/features/database';
 import { useDisclaimer } from '@/features/disclaimer';
 import { useOnboarding } from '@/features/onboarding';
 import { useReconcile } from '@/features/reconcile';
+import { useStoredTheme } from '@/features/theme';
 
 jest.mock('expo-font', () => ({ useFonts: jest.fn() }));
 jest.mock('expo-router', () => {
@@ -28,6 +30,8 @@ jest.mock('expo-router', () => {
 });
 jest.mock('@/features/disclaimer', () => ({ useDisclaimer: jest.fn() }));
 jest.mock('@/features/onboarding', () => ({ useOnboarding: jest.fn() }));
+jest.mock('@/features/theme', () => ({ useStoredTheme: jest.fn(() => true) }));
+jest.mock('@/features/backup', () => ({ exportRawDatabase: jest.fn() }));
 jest.mock('@/features/reconcile', () => ({ useReconcile: jest.fn() }));
 jest.mock('@/features/database', () => ({
   DatabaseProvider: ({ children }: { children: unknown }) => children,
@@ -74,6 +78,23 @@ describe('RootLayout', () => {
     expect(screen.getByRole('header', { name: "Your data couldn't be opened" })).toBeTruthy();
     expect(screen.getByRole('alert')).toHaveTextContent(/Nothing has been deleted/);
     expect(screen.getByText('Missing migration: 0001_x')).toBeTruthy();
+  });
+
+  it('offers the raw database when it can’t be opened (§4.6)', async () => {
+    fonts.mockReturnValue([true, null]);
+    database.mockReturnValue({ status: 'failed', error: new Error('disk image is malformed') });
+    jest.mocked(exportRawDatabase).mockResolvedValue({ ok: false, message: 'Couldn’t export.' });
+    await render(<RootLayout />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Export raw database' }));
+    expect(await screen.findByText('Couldn’t export.')).toBeOnTheScreen();
+  });
+
+  it('renders nothing until the stored theme is applied (FR-12.6)', async () => {
+    fonts.mockReturnValue([true, null]);
+    database.mockReturnValue(ready);
+    jest.mocked(useStoredTheme).mockReturnValueOnce(false);
+    await render(<RootLayout />);
+    expect(screen.queryByText(/^screen:/)).toBeNull();
   });
 
   it('renders nothing until the fonts have loaded', async () => {
@@ -214,5 +235,5 @@ describe('AC-36 Disclaimer', () => {
     expect(screen.queryByText('screen:disclaimer')).toBeNull();
   });
 
-  it.todo('remains available in Settings → About (Slice 14)');
+  // It stays readable in Settings → About: test/app/settings.test.tsx.
 });

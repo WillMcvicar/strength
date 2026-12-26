@@ -1,20 +1,24 @@
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
+import { exportRawDatabase } from '@/features/backup';
 import { DatabaseProvider, useOpenDatabase } from '@/features/database';
 import { useDisclaimer } from '@/features/disclaimer';
 import { useOnboarding } from '@/features/onboarding';
 import { useReconcile } from '@/features/reconcile';
 import { ActiveWhileFocused } from '@/features/screenActivity';
+import { useStoredTheme } from '@/features/theme';
+import { Button } from '@/ui/components/Button';
 import { fontSources } from '@/ui/fonts';
 import { useColors } from '@/ui/theme';
 import { spacing } from '@/ui/tokens';
 import { FontsLoadedProvider, useTypography } from '@/ui/typography';
 
 // DESIGN §4.6, §7.1: open, migrate and seed before any screen renders, and load the §6.3 fonts.
-// Then the launch rules: the disclaimer until it is acknowledged (FR-5), then the tabs. Slice 14
-// adds the "Export raw database" option to the failure screen (§4.6).
+// Then the launch rules: the disclaimer until it is acknowledged (FR-5), then the tabs. A failure
+// offers "Export raw database" (§4.6).
 export default function RootLayout() {
   const database = useOpenDatabase();
   const [fontsLoaded, fontError] = useFonts(fontSources);
@@ -41,7 +45,9 @@ function AppStack() {
   const onboarding = useOnboarding();
   // §2.5: on start, on return to the foreground and at midnight; before the first screen reads.
   useReconcile();
-  if (disclaimer.status === 'loading' || onboarding.status === 'loading') return null;
+  // FR-12.6: the stored theme is applied before the first screen shows.
+  const themed = useStoredTheme();
+  if (!themed || disclaimer.status === 'loading' || onboarding.status === 'loading') return null;
   if (disclaimer.status === 'failed') {
     return <DatabaseFailed message={disclaimer.error?.message ?? 'Unknown error'} />;
   }
@@ -88,6 +94,14 @@ function AppStack() {
 function DatabaseFailed({ message }: { message: string }) {
   const c = useColors();
   const typography = useTypography();
+  const [exporting, setExporting] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const exportRaw = async () => {
+    setExporting(true);
+    const outcome = await exportRawDatabase();
+    setProblem(outcome.ok ? null : outcome.message);
+    setExporting(false);
+  };
   return (
     <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.container}>
       <Text accessibilityRole="header" style={[typography.display, { color: c.ink }]}>
@@ -100,6 +114,20 @@ function DatabaseFailed({ message }: { message: string }) {
       <Text selectable style={[typography.caption, { color: c.inkMuted }]}>
         {message}
       </Text>
+      <Text style={[typography.body, { color: c.ink }]}>
+        You can save a copy of the database file. It holds everything you’ve logged.
+      </Text>
+      <Button
+        label="Export raw database"
+        variant="secondary"
+        disabled={exporting}
+        onPress={() => void exportRaw()}
+      />
+      {problem && (
+        <Text accessibilityRole="alert" style={[typography.body, { color: c.ink }]}>
+          {problem}
+        </Text>
+      )}
     </ScrollView>
   );
 }

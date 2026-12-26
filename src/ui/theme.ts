@@ -1,5 +1,5 @@
-// The colour palette for the current OS appearance (DESIGN §6.2). The in-app theme choice
-// (FR-12) arrives with Settings in Slice 14.
+// The colour palette for the current appearance (DESIGN §6.2). The Settings theme (FR-12.6) is
+// applied to the whole app by src/features/theme.ts, so `useColorScheme` already follows it.
 import { useColorScheme } from 'react-native';
 
 import { colors, type ColorTokens } from './tokens';

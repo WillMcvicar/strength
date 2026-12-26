@@ -36,6 +36,12 @@ describe('the More tab', () => {
     expect(mockPush).toHaveBeenCalledWith('/history');
   });
 
+  it('opens Settings (FR-12, §7.1)', async () => {
+    await render(<MoreScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Settings' }));
+    expect(mockPush).toHaveBeenCalledWith('/settings');
+  });
+
   it('offers the reset in development, and says what it clears', async () => {
     await render(<MoreScreen />);
     expect(screen.getByText('More')).toBeOnTheScreen();

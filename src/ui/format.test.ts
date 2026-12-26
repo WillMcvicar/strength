@@ -1,5 +1,6 @@
 // Plan dates as the §7 sketches show them: "Wed 16 Sep".
 import {
+  backupSummaryText,
   formatClock,
   formatDay,
   formatDayOfMonth,
@@ -103,5 +104,21 @@ describe('formatSetCount (FR-9.8)', () => {
     expect(formatSetCount(1)).toBe('1 set');
     expect(formatSetCount(16)).toBe('16 sets');
     expect(formatSetCount(0)).toBe('0 sets');
+  });
+});
+
+describe('backupSummaryText (DESIGN §5)', () => {
+  it.each([
+    [
+      { plans: 3, sessions: 142, lastSession: '2026-09-12' },
+      '3 plans, 142 sessions, last session Sat 12 Sep 2026',
+    ],
+    [
+      { plans: 1, sessions: 1, lastSession: '2026-09-12' },
+      '1 plan, 1 session, last session Sat 12 Sep 2026',
+    ],
+    [{ plans: 0, sessions: 0, lastSession: null }, '0 plans, 0 sessions'],
+  ])('%j', (summary, text) => {
+    expect(backupSummaryText(summary)).toBe(text);
   });
 });

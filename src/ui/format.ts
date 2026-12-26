@@ -28,6 +28,22 @@ export function formatDay(date: LocalDate): string {
   return shortDay(date);
 }
 
+/** A date that may be in another year: "Mon 28 Sep 2026" (§7.14). */
+export function formatDate(date: LocalDate): string {
+  return `${shortDay(date)} ${date.slice(0, 4)}`;
+}
+
+/** What a backup holds: "3 plans, 142 sessions, last session Sat 12 Sep 2026" (§5). */
+export function backupSummaryText(s: {
+  plans: number;
+  sessions: number;
+  lastSession: LocalDate | null;
+}): string {
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  const last = s.lastSession ? `, last session ${formatDate(s.lastSession)}` : '';
+  return `${count(s.plans, 'plan')}, ${count(s.sessions, 'session')}${last}`;
+}
+
 /** A day in a week list (§7.3): "Wed 16". */
 export function formatDayOfMonth(date: LocalDate): string {
   const p = parts(date);

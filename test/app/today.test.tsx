@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import TodayScreen from '../../app/(tabs)/index';
+import { useBackupReminder, useExport } from '@/features/backup';
 import { takeLaunchReopen } from '@/features/launch';
 import { useSamplePlan } from '@/features/samplePlan';
 import {
@@ -14,6 +15,7 @@ import { usePendingReview } from '@/features/reviews';
 import { useStartWorkout, useToday, type TodayPlanView, type TodayView } from '@/features/today';
 
 const mockPush = jest.fn();
+const mockDismissTip = jest.fn();
 jest.mock('expo-router', () => ({ router: { push: (href: string) => mockPush(href) } }));
 jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
@@ -24,13 +26,23 @@ jest.mock('@/features/schedule', () => ({
   useScheduleActions: jest.fn(),
   useScheduleScope: jest.fn(),
 }));
-jest.mock('@/features/today', () => ({ useToday: jest.fn(), useStartWorkout: jest.fn() }));
+jest.mock('@/features/today', () => ({
+  DELOAD_TIP: 'tip_first_deload',
+  useToday: jest.fn(),
+  useStartWorkout: jest.fn(),
+}));
+jest.mock('@/features/backup', () => ({ useBackupReminder: jest.fn(), useExport: jest.fn() }));
+jest.mock('@/features/tips', () => ({ useDismissTip: () => mockDismissTip }));
 jest.mock('@/features/samplePlan', () => ({ useSamplePlan: jest.fn() }));
 jest.mock('@/features/launch', () => ({ takeLaunchReopen: jest.fn(() => false) }));
 jest.mock('@/features/reviews', () => ({
   usePendingReview: jest.fn(() => ({ status: 'ready', review: null })),
 }));
 
+const exportData = jest.fn();
+const dismissBackup = jest.fn();
+jest.mocked(useExport).mockReturnValue({ exportData, exporting: false });
+jest.mocked(useBackupReminder).mockReturnValue({ due: false, dismiss: dismissBackup });
 const load = jest.fn(async () => {});
 const start = jest.fn();
 const startAdHoc = jest.fn();
@@ -92,6 +104,7 @@ const plan: TodayPlanView = {
     { date: '2026-09-19', status: 'rest' },
     { date: '2026-09-20', status: 'rest' },
   ],
+  deloadTip: false,
 };
 
 const workout: Extract<TodayView, { status: 'ready' }> = {
@@ -514,5 +527,49 @@ describe('AC-16 Pending review', () => {
     });
     await render(<TodayScreen />);
     expect(screen.getByText('Your Final Review is ready.')).toBeTruthy();
+  });
+});
+
+describe('the backup reminder banner (FR-12.8, §7.2)', () => {
+  beforeEach(() => {
+    show(workout);
+    jest.mocked(useBackupReminder).mockReturnValue({ due: true, dismiss: dismissBackup });
+  });
+  afterEach(() => {
+    jest.mocked(useBackupReminder).mockReturnValue({ due: false, dismiss: dismissBackup });
+  });
+
+  it('exports, says when that fails, and can be dismissed', async () => {
+    exportData.mockResolvedValue({ ok: false, message: 'Your data couldn’t be exported.' });
+    await render(<TodayScreen />);
+    expect(screen.getByText('Back up your data')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Export' }));
+    expect(await screen.findByText('Your data couldn’t be exported.')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Dismiss backup reminder' }));
+    expect(dismissBackup).toHaveBeenCalled();
+  });
+
+  it('comes after a pending review’s banner', async () => {
+    jest.mocked(usePendingReview).mockReturnValueOnce({
+      status: 'ready',
+      review: { reviewId: 'r1', message: 'Your Cycle 2 review is ready.' },
+    } as ReturnType<typeof usePendingReview>);
+    await render(<TodayScreen />);
+    const banners = screen.getAllByTestId('banner');
+    expect(banners).toHaveLength(2);
+    expect(banners[0]).toHaveTextContent(/Cycle 2 review/);
+    expect(banners[1]).toHaveTextContent(/Back up your data/);
+  });
+});
+
+describe('the first deload tip (FR-6.2)', () => {
+  it('shows until it is dismissed', async () => {
+    show({ ...workout, plan: { ...plan, deloadTip: true } });
+    await render(<TodayScreen />);
+    expect(screen.getByText('Tip: Deload week')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Got it' }));
+    expect(mockDismissTip).toHaveBeenCalledWith('tip_first_deload');
   });
 });
