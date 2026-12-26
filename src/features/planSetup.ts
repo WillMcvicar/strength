@@ -23,6 +23,8 @@ export interface SetupSlotView {
    * only a clash within one phase's cycle week.
    */
   phaseId: string;
+  /** "Block 1": both phases have a "Week A", so the days are listed under their phase. */
+  phaseName: string;
   cycleWeekIndex: number;
 }
 
@@ -102,6 +104,7 @@ async function readSetup(db: Db, planId: string, today: LocalDate): Promise<Plan
       }`,
       weekday: slot.weekday,
       phaseId: slot.phaseId,
+      phaseName: phases.find((p) => p.id === slot.phaseId)?.name ?? '',
       cycleWeekIndex: slot.cycleWeekIndex,
     })),
     skills: planSkills

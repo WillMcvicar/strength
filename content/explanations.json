@@ -13,7 +13,7 @@
   },
   "rpe": {
     "title": "RPE (rating of perceived exertion)",
-    "body": "How hard a set felt, from 6 to 10. RPE 10 means you couldn't have done another rep; RPE 8 means you had about two left. Rating honestly helps the app suggest your next weights."
+    "body": "How hard a set felt, from 6 to 10. RPE 10 means you couldn’t have done another rep; RPE 8 means you had about two left. Rating honestly helps the app suggest your next weights."
   },
   "rir": {
     "title": "RIR (reps in reserve)",
@@ -45,7 +45,7 @@
   },
   "e1rm": {
     "title": "Estimated 1RM (e1RM)",
-    "body": "A one-rep max worked out from a heavier set's weight, reps and effort, so you don't have to test a true max. The app only suggests it; you decide whether to use it."
+    "body": "A one-rep max worked out from a heavier set’s weight, reps and effort, so you don’t have to test a true max. The app only suggests it; you decide whether to use it."
   },
   "test_day": {
     "title": "Test day",
@@ -77,7 +77,7 @@
   },
   "tip_rpe_picker": {
     "title": "Rate each set",
-    "body": "After a set, tap how hard it felt. 10 means nothing left; 8 means about two reps left. It's quick, and it's what the app uses to suggest your next weights."
+    "body": "After a set, tap how hard it felt. 10 means nothing left; 8 means about two reps left. It’s quick, and it’s what the app uses to suggest your next weights."
   },
   "tip_first_review": {
     "title": "Your first cycle review",

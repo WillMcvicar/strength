@@ -38,19 +38,24 @@ and item 12 in Slice 13 (**D-49**).
 | 11 | Missed workouts could only be looked at, not done, moved or skipped. Will missed two in week 1. | Will | Today's missed card offers "Do now and push the rest back", "Move this one only" and "Skip" (FR-7.6, D-46). | `src/core/schedule/shift.test.ts`, `src/services/schedule.test.ts`, `src/features/today.test.tsx`, `test/app/today.test.tsx` |
 | 12 | The swap picker listed every skill, with no suggestions for the exercise being swapped. | Will | The Skill picker has muscle and equipment filters, and a swap starts filtered to the swapped exercise's primary muscle (FR-1.4, D-49 (f)). | `test/app/session.test.tsx`, `test/app/library.test.tsx` |
 
+### Fixed later, in the UI pass (2026-12-27)
+
+| Finding | Who | Fix |
+|---|---|---|
+| The estimate's guidance says "try again", but step 3 has only Cancel. Trying again means starting over from the safety step. | Sam | Step 3's Back button reads "Change the weight" and returns to step 2, with the weight kept. |
+| The estimate set isn't saved as an ad-hoc "1RM estimate" session (FR-3.3a step 5; `TODO(Slice 6)` in `src/services/recordEstimatedOneRm.ts`). | Sam | Saved as a "1RM estimate" session (Slice 15). |
+| Today shows the week twice: "Block 1 · Cycle 1 · Week 1 of 12", then "Week 1 of 12" above the meter. | all three | The meter under the header shows only the bar and its percentage. |
+| Before the start date, the week strip calls Monday and Tuesday "rest day" (Sam started on a Wednesday). | Sam | The card says "Your plan starts Wed 16 Sep", and the strip reads "before your plan starts" to screen readers. |
+| After a workout without a plan, Today still says "Rest day" and doesn't mention it. | Priya | Today lists it as "Workout done" with its length, and it opens in History. |
+| Setup step 2 names slots by week and workout only. Beginner Strength has two phases, so "Week A · Full body A" appears twice. | Sam | The days are listed under their phase's name. |
+
 ### Not fixed yet
 
 | Finding | Who | Where it belongs |
 |---|---|---|
-| The estimate's guidance says "try again", but step 3 has only Cancel. Trying again means starting over from the safety step. | Sam | §7.5 polish: a "Change the weight" button back to step 2. |
-| The estimate set isn't saved as an ad-hoc "1RM estimate" session (FR-3.3a step 5; `TODO(Slice 6)` in `src/services/recordEstimatedOneRm.ts`). | Sam | A known gap, before v1.0. |
-| Today shows the week twice: "Block 1 · Cycle 1 · Week 1 of 12", then "Week 1 of 12" above the meter. | all three | §7.2 polish. |
-| Before the start date, the week strip calls Monday and Tuesday "rest day" (Sam started on a Wednesday). | Sam | §7.2 polish: "not started". |
-| After a workout without a plan, Today still says "Rest day" and doesn't mention it. | Priya | §7.2: the completed card covers planned workouts only. |
 | Beginner Strength says "Loads step up after every two-week cycle", which reads as automatic. Increases come from Cycle Reviews the lifter confirms (FR-3.8). | Sam | Template copy review, before v1.0. |
 | The top-set tip says "Pick a weight that lands on the target RPE, then log it honestly. These sets drive your 1RM suggestions." DESIGN §7.6 has different wording. | Will | Copy review (DESIGN §7.16: the product owner reviews tip copy before v1.0). |
-| "Add warm-up set" adds a row with no load or reps, so both are typed by hand. | Will | §7.6 polish: pre-fill from the first working set. |
-| Setup step 2 names slots by week and workout only. Beginner Strength has two phases, so "Week A · Full body A" appears twice. | Sam | §7.5 polish: name the phase. |
+| "Add warm-up set" adds a row with no load or reps, so both are typed by hand. | Will | By design (D-40 (4): nothing prescribed). Pre-filling it needs a spec change. |
 | Editing a past session while another is in progress updates the open session's "Last:" line but not its pre-filled loads. Loads are snapshotted at start, as designed, but it surprised Will. | Will | Watch for it in round 2. |
 
 ### What a simulation can't show

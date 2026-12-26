@@ -48,7 +48,7 @@ test('Sam installs midweek and sets up Beginner Strength', async () => {
   await phone.type('Bench press one rep max in lb', '135');
   await phone.type('Overhead press one rep max in lb', '95');
   phone.look('Bench and OHP typed');
-  await phone.tap("Don't know it? Estimate it for me", 0);
+  await phone.tap('Don’t know it? Estimate it for me', 0);
   phone.look('Estimate: step 1');
   await phone.tap('Next', 0);
   phone.look('Estimate: step 2');

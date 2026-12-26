@@ -2,18 +2,18 @@
 // plain-language explanation from content/explanations.json, and returns screen-reader focus to
 // the ⓘ when the sheet closes (§7.17).
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { explanation, type TermKey } from '../explanations';
-import { useReduceMotion } from '../motion';
 import { useColors } from '../theme';
-import { radius, spacing, touch } from '../tokens';
+import { spacing, touch } from '../tokens';
 import { useTypography } from '../typography';
 import { Button } from './Button';
+import { Icon } from './Icon';
+import { Sheet } from './Sheet';
 
 export function InfoTip({ term }: { term: TermKey }) {
   const c = useColors();
-  const type = useTypography();
   const [open, setOpen] = useState(false);
   const tip = useRef<View>(null);
   const wasOpen = useRef(false);
@@ -35,7 +35,7 @@ export function InfoTip({ term }: { term: TermKey }) {
         onPress={() => setOpen(true)}
         style={styles.tip}
       >
-        <Text style={[type.title, { color: c.plateBlue }]}>ⓘ</Text>
+        <Icon name="info" color={c.plateBlue} size={20} />
       </Pressable>
       <TermSheet term={term} visible={open} onClose={() => setOpen(false)} />
     </>
@@ -57,30 +57,16 @@ export function TermSheet({
 }) {
   const c = useColors();
   const type = useTypography();
-  const reduceMotion = useReduceMotion();
   const { title, body } = explanation(term);
   if (!visible) return null;
   return (
-    <Modal
-      testID="term-sheet"
-      transparent
-      animationType={reduceMotion ? 'none' : 'slide'}
-      visible
-      onRequestClose={onClose}
-    >
-      <View style={styles.backdrop}>
-        <View
-          accessibilityViewIsModal
-          style={[styles.sheet, { backgroundColor: c.surface, borderColor: c.line }]}
-        >
-          <Text accessibilityRole="header" style={[type.title, { color: c.ink }]}>
-            {title}
-          </Text>
-          <Text style={[type.body, { color: c.ink }]}>{body}</Text>
-          <Button label="Close" variant="secondary" onPress={onClose} />
-        </View>
-      </View>
-    </Modal>
+    <Sheet onClose={onClose} testID="term-sheet">
+      <Text accessibilityRole="header" style={[type.title, { color: c.ink }]}>
+        {title}
+      </Text>
+      <Text style={[type.body, { color: c.ink }]}>{body}</Text>
+      <Button label="Close" variant="secondary" onPress={onClose} />
+    </Sheet>
   );
 }
 
@@ -88,15 +74,9 @@ const styles = StyleSheet.create({
   tip: {
     minWidth: touch.min,
     minHeight: touch.min,
+    // The icon sits on its line of text; the target reaches past it.
+    marginVertical: -spacing.cardGap,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.4)' },
-  sheet: {
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    borderWidth: 1,
-    padding: spacing.lg,
-    gap: spacing.md,
   },
 });

@@ -93,6 +93,9 @@ describe('useSession (§7.6)', () => {
       [2, false, 'required', 8],
       [3, false, 'required', 8],
     ]);
+    // One line for what the working sets ask, warm-up left out (FR-9.2).
+    expect(squat!.target).toMatchObject({ sets: 3, target: { reps: [5] } });
+    expect(plank!.target).toMatchObject({ sets: 2, target: { seconds: 60 }, rpe: null });
     // Dumbbells step 2 kg (FR-1.6); accessories offer an optional RPE; planks ask none.
     expect(press).toMatchObject({
       increment: 2,
@@ -291,7 +294,7 @@ describe('double progression on the session screen (FR-3.15, FR-9.5, §7.6)', ()
     expect(outcome).toEqual({ ok: false, message: 'There’s no increase to undo.' });
   });
 
-  it("falls back to the skill's last time before this workout has one", async () => {
+  it('falls back to the skill’s last time before this workout has one', async () => {
     const planId = await curlPlan();
     await logAndFinish(db, planId, MON, ctx, { [CURL]: [curl(12), curl(11), curl(10)] });
     const wednesday = await startOn(planId, WED);

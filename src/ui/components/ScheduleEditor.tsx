@@ -13,6 +13,7 @@ import { useColors } from '../theme';
 import { radius, spacing, touch } from '../tokens';
 import { useTypography } from '../typography';
 import { Button } from './Button';
+import { Icon } from './Icon';
 import { Choices } from './Choices';
 import { ConfirmSheet } from './ConfirmSheet';
 import { InfoTip } from './InfoTip';
@@ -104,7 +105,7 @@ export function ScheduleEditor({ phase, draft, weekStart, onEdit, onError }: Sch
             }
             style={styles.remove}
           >
-            <Text style={[type.title, { color: c.inkMuted }]}>✕</Text>
+            <Icon name="close" color={c.inkMuted} size={20} />
           </Pressable>
         </View>
       ))}

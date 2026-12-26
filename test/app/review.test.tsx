@@ -15,13 +15,14 @@ import {
   type ReviewView,
 } from '@/features/reviews';
 
-const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn() };
+const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn() };
 let mockParams: Record<string, string> = { id: 'r2' };
 jest.mock('expo-router', () => ({
   router: {
     back: () => mockRouter.back(),
     push: (href: string) => mockRouter.push(href),
     replace: (href: string) => mockRouter.replace(href),
+    dismissTo: (href: string) => mockRouter.dismissTo(href),
     canGoBack: () => true,
   },
   useLocalSearchParams: () => mockParams,
@@ -282,9 +283,9 @@ describe('AC-24 Program Summary', () => {
     expect(screen.getByText('No new PRs in this plan.')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Start a new plan' }));
-    expect(mockRouter.replace).toHaveBeenCalledWith('/plans');
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/plans');
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
-    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
   });
 
   it('AC-68: titles a plan ended early "Plan ended", and explains one still running', async () => {

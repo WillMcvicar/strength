@@ -9,6 +9,7 @@ import { chosenKg, reviewTmKg, type ReviewChoice, type ReviewItemView } from '@/
 import { useColors } from '../theme';
 import { radius, spacing, touch } from '../tokens';
 import { useTypography } from '../typography';
+import { Icon } from './Icon';
 
 export interface ReviewItemProps {
   item: ReviewItemView;
@@ -45,7 +46,7 @@ export function ReviewItem({ item, unit, choice, onChoose, onEdit, disabled }: R
         {item.name}
       </Text>
       <View style={styles.valueRow}>
-        <Text style={[type.label, styles.value, { color: c.ink }]}>{oneRm}</Text>
+        <Text style={[type.title, styles.value, { color: c.ink }]}>{oneRm}</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Set a different ${item.name} 1RM`}
@@ -53,7 +54,7 @@ export function ReviewItem({ item, unit, choice, onChoose, onEdit, disabled }: R
           onPress={onEdit}
           style={styles.edit}
         >
-          <Text style={[type.title, { color: c.plateBlue }]}>✎</Text>
+          <Icon name="edit" color={c.plateBlue} size={20} />
         </Pressable>
       </View>
       <Text style={[type.body, { color: c.ink }]}>{tm}</Text>

@@ -11,6 +11,7 @@ import {
   type TemplateListItemView,
 } from '@/features/plans';
 import { Button } from '@/ui/components/Button';
+import { Icon } from '@/ui/components/Icon';
 import { PlanRibbon } from '@/ui/components/PlanRibbon';
 import { useColors } from '@/ui/theme';
 import { radius, spacing } from '@/ui/tokens';
@@ -30,7 +31,7 @@ export default function PlansScreen() {
     return (
       <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: c.bg }]}>
         <Text accessibilityRole="alert" style={[type.body, styles.padded, { color: c.ink }]}>
-          Couldn&apos;t load your plans. Close the app and open it again.
+          Couldn’t load your plans. Close the app and open it again.
         </Text>
       </SafeAreaView>
     );
@@ -70,7 +71,7 @@ export default function PlansScreen() {
 
         {createFailed && (
           <Text accessibilityRole="alert" style={[type.body, { color: c.plateRedText }]}>
-            Couldn&apos;t start a new plan. Try again.
+            Couldn’t start a new plan. Try again.
           </Text>
         )}
         <Button
@@ -140,8 +141,13 @@ function PlanRow({ plan }: { plan: PlanListItemView }) {
         { backgroundColor: pressed ? c.surfaceSunk : c.surface, borderColor: c.line },
       ]}
     >
-      <Text style={[type.body, { color: c.ink }]}>{plan.name}</Text>
-      <Text style={[type.label, { color: c.inkMuted }]}>{plan.subtitle}</Text>
+      <View style={styles.row}>
+        <View style={styles.grow}>
+          <Text style={[type.body, { color: c.ink }]}>{plan.name}</Text>
+          <Text style={[type.label, { color: c.inkMuted }]}>{plan.subtitle}</Text>
+        </View>
+        <Icon name="forward" color={c.inkMuted} size={20} />
+      </View>
     </Pressable>
   );
 }
@@ -163,6 +169,7 @@ function TemplateRow({ template }: { template: TemplateListItemView }) {
     >
       <Text style={[type.body, styles.grow, { color: c.ink }]}>{template.name}</Text>
       <Text style={[type.label, { color: c.inkMuted }]}>{template.summary}</Text>
+      <Icon name="forward" color={c.inkMuted} size={20} />
     </Pressable>
   );
 }

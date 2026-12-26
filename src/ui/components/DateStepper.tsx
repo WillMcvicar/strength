@@ -9,6 +9,7 @@ import { spokenDay } from '../format';
 import { useColors } from '../theme';
 import { radius, spacing, touch } from '../tokens';
 import { useTypography } from '../typography';
+import { Icon } from './Icon';
 
 export interface DateStepperProps {
   value: LocalDate;
@@ -37,7 +38,7 @@ export function DateStepper({ value, onChange, min, label }: DateStepperProps) {
           { borderColor: c.line, backgroundColor: c.surface, opacity: disabled ? 0.4 : 1 },
         ]}
       >
-        <Text style={[type.label, { color: c.ink }]}>{days < 0 ? '−' : '+'}</Text>
+        <Icon name={days < 0 ? 'minus' : 'plus'} color={c.ink} />
       </Pressable>
     );
   };
@@ -52,12 +53,16 @@ export function DateStepper({ value, onChange, min, label }: DateStepperProps) {
         {spokenDay(value)}
       </Text>
       <View style={styles.row}>
-        {step(-7, 'A week earlier')}
-        <Text style={[type.label, styles.unit, { color: c.inkMuted }]}>week</Text>
-        {step(7, 'A week later')}
-        {step(-1, 'A day earlier')}
-        <Text style={[type.label, styles.unit, { color: c.inkMuted }]}>day</Text>
-        {step(1, 'A day later')}
+        <View style={styles.pair}>
+          <Text style={[type.label, styles.unit, { color: c.inkMuted }]}>Week</Text>
+          {step(-7, 'A week earlier')}
+          {step(7, 'A week later')}
+        </View>
+        <View style={styles.pair}>
+          <Text style={[type.label, styles.unit, { color: c.inkMuted }]}>Day</Text>
+          {step(-1, 'A day earlier')}
+          {step(1, 'A day later')}
+        </View>
       </View>
     </View>
   );
@@ -65,8 +70,9 @@ export function DateStepper({ value, onChange, min, label }: DateStepperProps) {
 
 const styles = StyleSheet.create({
   group: { gap: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  unit: { minWidth: 40, textAlign: 'center' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg, rowGap: spacing.sm },
+  pair: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  unit: { minWidth: 40 },
   step: {
     borderWidth: 1,
     borderRadius: radius.button,

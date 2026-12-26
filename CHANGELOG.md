@@ -10,6 +10,15 @@ SRS §11 (v1.0 Core Loop, v1.1 Periodisation, v1.2 Insight & Polish).
 
 ### Changed
 
+- A UI pass over every screen, checked in light and dark, on a small phone and at 200% text:
+  - Drawn icons replace typed symbols, and the tabs have icons.
+  - Loads and reps show large numbers with small units, and a session shows each exercise's
+    target ("5 × 5 @ RPE 7–8").
+  - Plan setup, onboarding and the 1RM estimate keep Back beside Next and show how far along
+    you are.
+  - Sheets clear the notch, the home bar and the keyboard.
+  - At large text sizes, set and week rows wrap; numbers no longer split across lines.
+  - Today says when a plan hasn't started yet, and lists workouts done without a plan.
 - "Estimate it for me" saves the test set in History as a "1RM estimate" workout, and it counts for
   PRs (FR-3.3a).
 - The app is named "Workout Planner" on the home screen.
@@ -32,6 +41,12 @@ SRS §11 (v1.0 Core Loop, v1.1 Periodisation, v1.2 Insight & Polish).
   to Plan Detail.
 - Two workouts on the same day are always listed in their cycle order (DESIGN §3.8), not in
   the order their records were made.
+
+### Fixed
+
+- Onboarding's "Pick a plan" and "Build a plan" open what they name; both had left you on Today.
+- Swiping back from Today after starting a plan no longer returns to its template or setup.
+- "Build a plan" on an empty Today opens the builder.
 
 ### Added
 

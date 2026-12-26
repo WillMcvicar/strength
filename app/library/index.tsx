@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useSkillLibrary, type SkillRowView } from '@/features/skillLibrary';
+import { Icon } from '@/ui/components/Icon';
 import { BackHeader } from '@/ui/components/BackHeader';
 import { BottomBar } from '@/ui/components/BottomBar';
 import { Button } from '@/ui/components/Button';
@@ -80,7 +81,7 @@ function SkillRow({ skill }: { skill: SkillRowView }) {
           {tags ? ` · ${tags}` : ''}
         </Text>
       </View>
-      <Text style={[type.title, { color: c.inkMuted }]}>›</Text>
+      <Icon name="forward" color={c.inkMuted} size={20} />
     </Pressable>
   );
 }

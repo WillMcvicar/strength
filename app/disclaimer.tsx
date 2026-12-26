@@ -23,7 +23,7 @@ export default function DisclaimerScreen() {
       <BottomBar>
         {saveFailed && (
           <Text accessibilityRole="alert" style={[type.body, { color: c.ink }]}>
-            Your answer couldn&apos;t be saved. Try again.
+            Your answer couldn’t be saved. Try again.
           </Text>
         )}
         <Button label="I understand" disabled={saving} onPress={() => void acknowledge()} />

@@ -9,7 +9,7 @@ import { useTypography } from '../typography';
 export const DISCLAIMER_TITLE = 'Before you start';
 
 export const DISCLAIMER_POINTS = [
-  "This app gives general training information. It isn't medical advice.",
+  'This app gives general training information. It isn’t medical advice.',
   'Talk to a doctor or another qualified professional before starting a new program, especially if you have an injury or a health condition.',
   'You train at your own risk.',
   'If you feel pain, dizziness or unwell, stop and get help.',

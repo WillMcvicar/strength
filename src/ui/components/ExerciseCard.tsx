@@ -78,6 +78,17 @@ function groupText(g: ExerciseGroup, labelTop: boolean): { shown: string; spoken
   return { shown: `${g.sets} × ${shown}`, spoken: `${count(g.sets, 'set', 'sets')} of ${spoken}` };
 }
 
+/** "5 × 5 @ RPE 7–8": what a run of sets asks for, for the session screen (FR-9.2). */
+export function targetText(g: ExerciseGroup): { shown: string; spoken: string } | null {
+  const text = groupText(g, false);
+  if (!text) return null;
+  const rpe = g.rpe ? targetEffort(g.rpe, g.target, false) : null;
+  return {
+    shown: rpe ? `${text.shown} ${rpe.shown}` : text.shown,
+    spoken: rpe ? `${text.spoken}, ${rpe.spoken}` : text.spoken,
+  };
+}
+
 function spokenGroup(g: ExerciseGroup, unit: Unit, labelTop: boolean): string {
   const text = groupText(g, labelTop);
   const rpeLine = g.rpe ? targetEffort(g.rpe, g.target, g.topSet ?? false) : null;

@@ -201,7 +201,7 @@ test('Will: Monday upper session with a top set', async () => {
   phone.look('Monday week 2, session');
 
   phone.note(
-    "Will remembers last week's rows were 62.5 kg, not 60. He leaves the session to fix it.",
+    'Will remembers last week’s rows were 62.5 kg, not 60. He leaves the session to fix it.',
   );
   await phone.tap('Close workout');
   phone.look('Close menu');

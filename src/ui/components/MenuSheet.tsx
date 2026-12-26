@@ -1,13 +1,13 @@
 // MenuSheet: a bottom sheet listing a few actions, for the set and exercise menus and the ✕ menu
-// of the workout session (DESIGN §7.6). Each action is a full-width button that says what it
-// does; destructive ones are red and need their own confirmation.
-import { Modal, StyleSheet, Text, View } from 'react-native';
+// of the workout session (DESIGN §7.6). Each action is a full-width row that says what it does;
+// destructive ones are red and need their own confirmation.
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useReduceMotion } from '../motion';
 import { useColors } from '../theme';
-import { radius, spacing } from '../tokens';
+import { spacing } from '../tokens';
 import { useTypography } from '../typography';
 import { Button } from './Button';
+import { Sheet } from './Sheet';
 
 export interface MenuAction {
   label: string;
@@ -33,49 +33,41 @@ export function MenuSheet({
 }: MenuSheetProps) {
   const c = useColors();
   const type = useTypography();
-  const reduceMotion = useReduceMotion();
   if (!visible) return null;
   return (
-    <Modal
-      transparent
-      animationType={reduceMotion ? 'none' : 'slide'}
-      visible
-      onRequestClose={onClose}
-    >
-      <View style={styles.backdrop}>
-        <View
-          accessibilityViewIsModal
-          style={[styles.sheet, { backgroundColor: c.surface, borderColor: c.line }]}
-        >
-          <Text accessibilityRole="header" style={[type.title, { color: c.ink }]}>
-            {title}
-          </Text>
-          {actions.map((action) => (
-            <Button
-              key={action.label}
-              label={action.label}
-              variant={action.destructive ? 'destructive' : 'secondary'}
-              onPress={() => {
-                onClose();
-                action.onPress();
-              }}
-            />
-          ))}
-          <Button label={closeLabel} variant="ghost" onPress={onClose} />
-        </View>
+    <Sheet onClose={onClose}>
+      <Text accessibilityRole="header" style={[type.title, { color: c.ink }]}>
+        {title}
+      </Text>
+      <View style={styles.list}>
+        {actions.map((action, i) => (
+          <Pressable
+            key={action.label}
+            accessibilityRole="button"
+            accessibilityLabel={action.label}
+            onPress={() => {
+              onClose();
+              action.onPress();
+            }}
+            style={({ pressed }) => [
+              styles.action,
+              { borderTopColor: c.line, borderTopWidth: i === 0 ? 0 : 1 },
+              pressed && { backgroundColor: c.surfaceSunk },
+            ]}
+          >
+            <Text style={[type.body, { color: action.destructive ? c.plateRedText : c.ink }]}>
+              {action.label}
+            </Text>
+          </Pressable>
+        ))}
       </View>
-    </Modal>
+      <Button label={closeLabel} variant="secondary" onPress={onClose} />
+    </Sheet>
   );
 }
 
-export const sheetStyles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.4)' },
-  sheet: {
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    borderWidth: 1,
-    padding: spacing.lg,
-    gap: spacing.sm,
-  },
+const styles = StyleSheet.create({
+  // The rows run edge to edge, so their text lines up with the title.
+  list: { marginHorizontal: -spacing.lg },
+  action: { minHeight: 52, paddingHorizontal: spacing.lg, justifyContent: 'center' },
 });
-const styles = sheetStyles;

@@ -28,7 +28,7 @@ describe('Disclaimer screen (FR-5)', () => {
   it('covers the four FR-5.1 points in plain language', async () => {
     await render(<DisclaimerScreen />);
     expect(screen.getByRole('header', { name: 'Before you start' })).toBeTruthy();
-    expect(screen.getByText(/isn't medical advice/)).toBeTruthy();
+    expect(screen.getByText(/isn’t medical advice/)).toBeTruthy();
     expect(screen.getByText(/qualified professional before starting/)).toBeTruthy();
     expect(screen.getByText(/at your own risk/)).toBeTruthy();
     expect(screen.getByText(/stop and get help/)).toBeTruthy();
@@ -46,7 +46,7 @@ describe('Disclaimer screen (FR-5)', () => {
     jest.mocked(useDisclaimer).mockReturnValue(state({ saveFailed: true }));
     await render(<DisclaimerScreen />);
 
-    expect(screen.getByRole('alert')).toHaveTextContent(/couldn't be saved/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/couldn’t be saved/);
     expect(screen.getByRole('button', { name: 'I understand' })).toBeEnabled();
   });
 

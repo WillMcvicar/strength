@@ -309,7 +309,7 @@ describe('Banner (§6.5, §7.2)', () => {
     await render(
       <Banner
         tone="info"
-        icon="⚑"
+        icon="flag"
         message="Back up your data"
         action={{ label: 'Export', onPress }}
       />,
@@ -327,7 +327,7 @@ describe('Banner (§6.5, §7.2)', () => {
     await render(
       <Banner
         tone="attention"
-        icon="★"
+        icon="star"
         message="Cycle 3 review is ready"
         action={{ label: 'Review', onPress: () => {} }}
       />,

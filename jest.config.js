@@ -32,7 +32,12 @@ module.exports = {
         '<rootDir>/src/ui/**/*.test.{ts,tsx}',
         '<rootDir>/src/features/**/*.test.{ts,tsx}',
       ],
-      moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' },
+      moduleNameMapper: {
+        '^@/(.*)$': '<rootDir>/src/$1',
+        // Jest runs CommonJS; Metro picks the ES build through the package's own exports.
+        '^lucide-react-native/icons/(.*)$':
+          '<rootDir>/node_modules/lucide-react-native/dist/cjs/icons/$1.js',
+      },
       ...sqlMigrations,
     },
   ],

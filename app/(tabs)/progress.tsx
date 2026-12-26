@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Unit } from '@/core';
 import { usePrBoard, type PrBoardRowView } from '@/features/progress';
+import { Icon } from '@/ui/components/Icon';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { formatDay, localDayOf, spokenDay } from '@/ui/format';
 import { prText } from '@/ui/prText';
@@ -90,7 +91,7 @@ function BoardRow({ row, unit }: { row: PrBoardRowView; unit: Unit }) {
         )}
       </View>
       {text && <Text style={[type.label, { color: c.ink }]}>{text.value}</Text>}
-      <Text style={[type.title, { color: c.inkMuted }]}>›</Text>
+      <Icon name="forward" color={c.inkMuted} size={20} />
     </Pressable>
   );
 }
@@ -102,7 +103,7 @@ const styles = StyleSheet.create({
     minHeight: touch.min,
     borderWidth: 1,
     borderRadius: radius.button,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.md,
   },
   row: {
     minHeight: touch.min,

@@ -219,7 +219,7 @@ describe('Week (FR-8.1, FR-8.2, §7.3)', () => {
   it('says so when the week cannot be read', async () => {
     jest.mocked(useWeek).mockReturnValue({ status: 'failed', error: new Error('boom') });
     await render(<WeekScreen />);
-    expect(screen.getByRole('alert')).toHaveTextContent(/Couldn't load this week/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Couldn’t load this week/);
   });
 });
 
@@ -274,7 +274,7 @@ describe('Workout detail (§7.3)', () => {
     ).toBeTruthy();
   });
 
-  it("starts today's workout and opens the session in its place (FR-9.1)", async () => {
+  it('starts today’s workout and opens the session in its place (FR-9.1)', async () => {
     start.mockResolvedValue({ ok: true, sessionId: 's1' });
     show(detail);
     await render(<WorkoutDetailScreen />);

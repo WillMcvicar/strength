@@ -14,7 +14,7 @@ import { useColors } from '@/ui/theme';
 import { radius, spacing } from '@/ui/tokens';
 import { useTypography } from '@/ui/typography';
 
-const toToday = () => router.replace('/');
+const toToday = () => router.dismissTo('/');
 
 export default function ProgramSummaryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -70,7 +70,7 @@ export default function ProgramSummaryScreen() {
         )}
       </ScrollView>
       <BottomBar>
-        <Button label="Start a new plan" onPress={() => router.replace('/plans')} />
+        <Button label="Start a new plan" onPress={() => router.dismissTo('/plans')} />
         <Button label="Done" variant="ghost" onPress={toToday} />
       </BottomBar>
     </SafeAreaView>

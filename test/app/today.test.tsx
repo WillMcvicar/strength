@@ -33,6 +33,10 @@ jest.mock('@/features/today', () => ({
 }));
 jest.mock('@/features/backup', () => ({ useBackupReminder: jest.fn(), useExport: jest.fn() }));
 jest.mock('@/features/tips', () => ({ useDismissTip: () => mockDismissTip }));
+const mockCreate = jest.fn(async (): Promise<string | null> => 'new-plan');
+jest.mock('@/features/builderActions', () => ({
+  useCreatePlan: () => ({ create: mockCreate, busy: false }),
+}));
 jest.mock('@/features/samplePlan', () => ({ useSamplePlan: jest.fn() }));
 jest.mock('@/features/launch', () => ({ takeLaunchReopen: jest.fn(() => false) }));
 jest.mock('@/features/reviews', () => ({
@@ -104,16 +108,19 @@ const plan: TodayPlanView = {
     { date: '2026-09-19', status: 'rest' },
     { date: '2026-09-20', status: 'rest' },
   ],
+  startsOn: null,
   deloadTip: false,
 };
 
 const workout: Extract<TodayView, { status: 'ready' }> = {
   status: 'ready',
+  today: '2026-09-16',
   unit: 'kg',
   plan,
   inProgress: null,
   missed: [],
   ended: false,
+  unplanned: [],
   card: {
     kind: 'workout',
     workoutId: 'pw1',
@@ -161,7 +168,7 @@ const workout: Extract<TodayView, { status: 'ready' }> = {
 beforeEach(() => mockPush.mockClear());
 
 describe('Today screen (§7.2)', () => {
-  it("shows today's workout: name, plan position, exercises and duration (FR-7.2)", async () => {
+  it('shows today’s workout: name, plan position, exercises and duration (FR-7.2)', async () => {
     show(workout);
     await render(<TodayScreen />);
 
@@ -237,17 +244,42 @@ describe('Today screen (§7.2)', () => {
     startAdHoc.mockResolvedValue({ ok: true, sessionId: 's3' });
     show({
       status: 'ready',
+      today: '2026-09-16',
       unit: 'kg',
       plan: null,
       card: { kind: 'no_plan' },
       inProgress: null,
       missed: [],
       ended: false,
+      unplanned: [],
     });
     await render(<TodayScreen />);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Log a workout without a plan' }));
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/session/s3'));
+  });
+
+  it('keeps a finished workout without a plan on Today, and opens it (FR-9.13)', async () => {
+    show({ ...workout, unplanned: [{ sessionId: 's4', name: 'Workout', durationMin: 30 }] });
+    await render(<TodayScreen />);
+    expect(screen.getByText('30 min')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: /Workout done/ }));
+    expect(mockPush).toHaveBeenCalledWith('/history/s4');
+  });
+
+  it('says when the plan starts, rather than calling the days before it rest days', async () => {
+    show({
+      ...workout,
+      today: '2026-09-15',
+      plan: { ...plan, startsOn: '2026-09-16' },
+      card: { kind: 'rest', next: { name: 'Full body A', date: '2026-09-16' } },
+    });
+    await render(<TodayScreen />);
+    expect(screen.getByText('Your plan starts Wed 16 Sep')).toBeTruthy();
+    expect(screen.getByText('First: Full body A, Wed 16 Sep')).toBeTruthy();
+    expect(screen.queryByText('Rest day')).toBeNull();
+    expect(screen.getByLabelText(/Tuesday.*before your plan starts/)).toBeTruthy();
+    expect(screen.getByLabelText(/Thursday.*rest day/)).toBeTruthy();
   });
 
   it('says when it is a rest day, with the next workout and its date (FR-7.4)', async () => {
@@ -268,7 +300,7 @@ describe('Today screen (§7.2)', () => {
     expect(screen.getByText('No more workouts in this plan.')).toBeTruthy();
   });
 
-  it("shows today's workout as done, with its figures and PRs, once completed (FR-7.5, FR-10.2)", async () => {
+  it('shows today’s workout as done, with its figures and PRs, once completed (FR-7.5, FR-10.2)', async () => {
     show({
       ...workout,
       card: {
@@ -315,30 +347,36 @@ describe('Today screen (§7.2)', () => {
   it('shows the no-plan empty state with both actions (FR-7.8)', async () => {
     show({
       status: 'ready',
+      today: '2026-09-16',
       unit: 'kg',
       plan: null,
       card: { kind: 'no_plan' },
       inProgress: null,
       missed: [],
       ended: false,
+      unplanned: [],
     });
     await render(<TodayScreen />);
 
     expect(screen.getByText('No plan yet. Pick a ready-made plan or build your own.')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Browse templates' }));
     expect(mockPush).toHaveBeenCalledWith('/plans');
-    expect(screen.getByRole('button', { name: 'Build a plan' })).toBeTruthy();
+    // FR-2.4: straight into the builder, not to the Plans tab to ask again.
+    await fireEvent.press(screen.getByRole('button', { name: 'Build a plan' }));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/plan/new-plan/builder'));
   });
 
   it('offers the sample plan in development builds only', async () => {
     show({
       status: 'ready',
+      today: '2026-09-16',
       unit: 'kg',
       plan: null,
       card: { kind: 'no_plan' },
       inProgress: null,
       missed: [],
       ended: false,
+      unplanned: [],
     });
     await render(<TodayScreen />);
 
@@ -349,7 +387,7 @@ describe('Today screen (§7.2)', () => {
   it('shows the blocking error if Today cannot be read', async () => {
     show({ status: 'failed', error: new Error('no such table: plan') });
     await render(<TodayScreen />);
-    expect(screen.getByRole('alert')).toHaveTextContent(/couldn't load today/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/couldn’t load today/i);
   });
 
   it('renders nothing while loading', async () => {
@@ -473,6 +511,7 @@ describe('Missed workouts and schedule changes on Today (FR-7.6, FR-4.14, §7.2)
       card: { kind: 'rest', next: null },
       missed: [{ workoutId: 'pw1', name: 'Full body A', date: '2026-09-16' }],
       ended: true,
+      unplanned: [],
     });
     await render(<TodayScreen />);
     expect(screen.getByRole('header', { name: 'Your plan’s last day has passed.' })).toBeTruthy();
@@ -491,6 +530,7 @@ describe('Missed workouts and schedule changes on Today (FR-7.6, FR-4.14, §7.2)
       card: { kind: 'rest', next: null },
       missed: [{ workoutId: 'pw1', name: 'Full body A', date: '2026-09-16' }],
       ended: true,
+      unplanned: [],
     });
     await render(<TodayScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Finish plan' }));
@@ -518,12 +558,14 @@ describe('AC-16 Pending review', () => {
     });
     show({
       status: 'ready',
+      today: '2026-09-16',
       unit: 'kg',
       card: { kind: 'no_plan' },
       plan: null,
       inProgress: null,
       missed: [],
       ended: false,
+      unplanned: [],
     });
     await render(<TodayScreen />);
     expect(screen.getByText('Your Final Review is ready.')).toBeTruthy();
@@ -554,6 +596,7 @@ describe('the backup reminder banner (FR-12.8, §7.2)', () => {
   it('comes after a pending review’s banner', async () => {
     jest.mocked(usePendingReview).mockReturnValueOnce({
       status: 'ready',
+      today: '2026-09-16',
       review: { reviewId: 'r1', message: 'Your Cycle 2 review is ready.' },
     } as ReturnType<typeof usePendingReview>);
     await render(<TodayScreen />);

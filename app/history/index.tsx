@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useHistory, type HistoryItemView } from '@/features/history';
+import { Icon } from '@/ui/components/Icon';
 import { BackHeader } from '@/ui/components/BackHeader';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { formatDay, formatMonth, spokenDay } from '@/ui/format';
@@ -72,7 +73,7 @@ function HistoryRow({ item }: { item: HistoryItemView }) {
         {item.hasPrs && <Text style={{ color: c.plateYellowText }}> ★</Text>}
       </Text>
       <Text style={[type.body, { color: c.inkMuted }]}>{item.durationMin} min</Text>
-      <Text style={[type.title, { color: c.inkMuted }]}>›</Text>
+      <Icon name="forward" color={c.inkMuted} size={20} />
     </Pressable>
   );
 }

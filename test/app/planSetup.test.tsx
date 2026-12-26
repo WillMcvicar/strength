@@ -10,10 +10,13 @@ import {
   type PlanSetupView,
 } from '@/features/planSetup';
 
-const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
-  router: { replace: (href: string) => mockReplace(href), push: (href: string) => mockPush(href) },
+  router: {
+    dismissTo: (href: string) => mockDismissTo(href),
+    push: (href: string) => mockPush(href),
+  },
   useLocalSearchParams: () => ({ id: 'plan' }),
 }));
 jest.mock('react-native-safe-area-context', () => {
@@ -49,8 +52,22 @@ const SETUP: PlanSetupView = {
   activePlanName: null,
   activePlanReviewId: null,
   slots: [
-    { id: 's1', label: 'Week A · Full body A', weekday: 1, phaseId: 'p1', cycleWeekIndex: 1 },
-    { id: 's2', label: 'Week A · Full body B', weekday: 3, phaseId: 'p1', cycleWeekIndex: 1 },
+    {
+      id: 's1',
+      label: 'Week A · Full body A',
+      weekday: 1,
+      phaseId: 'p1',
+      phaseName: 'p1',
+      cycleWeekIndex: 1,
+    },
+    {
+      id: 's2',
+      label: 'Week A · Full body B',
+      weekday: 3,
+      phaseId: 'p1',
+      phaseName: 'p1',
+      cycleWeekIndex: 1,
+    },
   ],
   skills: [
     { skillId: 'skill_back_squat', name: 'Back squat', oneRmKg: 110 },
@@ -67,7 +84,7 @@ const goTo = async (step: number) => {
 };
 
 beforeEach(() => {
-  mockReplace.mockClear();
+  mockDismissTo.mockClear();
   mockPush.mockClear();
   start.mockClear();
   jest.mocked(useStartPlan).mockReturnValue({ start, busy: false });
@@ -112,8 +129,22 @@ describe('DESIGN §7.5 step 2, training days', () => {
   it('two phases each have a "Week A", so that alone is no clash', async () => {
     ready({
       slots: [
-        { id: 's1', label: 'Week A · Upper', weekday: 1, phaseId: 'p1', cycleWeekIndex: 1 },
-        { id: 's2', label: 'Week A · Squat', weekday: 1, phaseId: 'p2', cycleWeekIndex: 1 },
+        {
+          id: 's1',
+          label: 'Week A · Upper',
+          weekday: 1,
+          phaseId: 'p1',
+          phaseName: 'p1',
+          cycleWeekIndex: 1,
+        },
+        {
+          id: 's2',
+          label: 'Week A · Squat',
+          weekday: 1,
+          phaseId: 'p2',
+          phaseName: 'p2',
+          cycleWeekIndex: 1,
+        },
       ],
     });
     await render(<PlanSetupScreen />);
@@ -176,7 +207,7 @@ describe('FR-3.3 step 3, the 1RMs', () => {
       weekdayPins: {},
       oneRms: { skill_back_squat: 110, skill_bench_press: 90 },
     });
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockDismissTo).toHaveBeenCalledWith('/');
   });
 
   it('sends only the days changed in setup', async () => {
@@ -219,7 +250,7 @@ describe('FR-3.3 step 3, the 1RMs', () => {
     await render(<PlanSetupScreen />);
     await goTo(3);
 
-    await fireEvent.press(screen.getByText("Don't know it? Estimate it for me"));
+    await fireEvent.press(screen.getByText('Don’t know it? Estimate it for me'));
     await fireEvent.press(screen.getByText('Next')); // safety and warm-up
     await fireEvent.changeText(screen.getByLabelText('Test set weight in kg'), '100');
     await fireEvent.press(screen.getByText('Next')); // choose a load
@@ -248,7 +279,7 @@ describe('FR-3.3 step 3, the 1RMs', () => {
     await render(<PlanSetupScreen />);
     await goTo(3);
 
-    await fireEvent.press(screen.getByText("Don't know it? Estimate it for me"));
+    await fireEvent.press(screen.getByText('Don’t know it? Estimate it for me'));
     await fireEvent.press(screen.getByText('Next'));
     await fireEvent.changeText(screen.getByLabelText('Test set weight in kg'), '100');
     await fireEvent.press(screen.getByText('Next'));
@@ -276,7 +307,7 @@ describe('FR-3.3 step 3, the 1RMs', () => {
     await render(<PlanSetupScreen />);
     await goTo(3);
 
-    await fireEvent.press(screen.getByText("Don't know it? Estimate it for me"));
+    await fireEvent.press(screen.getByText('Don’t know it? Estimate it for me'));
     await fireEvent.press(screen.getByText('Next'));
     await fireEvent.changeText(screen.getByLabelText('Test set weight in kg'), '100');
     await fireEvent.press(screen.getByText('Next'));
@@ -326,7 +357,7 @@ describe('FR-3.3 step 3, the 1RMs', () => {
     ).toBeOnTheScreen();
     await fireEvent.press(screen.getByText('End Beginner Hypertrophy and start'));
     expect(start).toHaveBeenCalledWith(expect.objectContaining({ endCurrent: true }));
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockDismissTo).toHaveBeenCalledWith('/');
   });
 
   it('AC-68 offers the running plan’s pending review first (§7.5)', async () => {
@@ -359,7 +390,7 @@ describe('FR-3.3 step 3, the 1RMs', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /Finish or discard the workout in progress first/,
     );
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockDismissTo).not.toHaveBeenCalled();
   });
 });
 
@@ -367,7 +398,7 @@ describe('the setup screen’s other states', () => {
   it('explains a plan that is no longer a draft, and a failed read', async () => {
     show({ status: 'ready', setup: null });
     const { rerender } = await render(<PlanSetupScreen />);
-    expect(screen.getByRole('alert')).toHaveTextContent(/isn't waiting to be set up/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/isn’t waiting to be set up/);
 
     show({ status: 'failed', error: new Error('nope') });
     await rerender(<PlanSetupScreen />);

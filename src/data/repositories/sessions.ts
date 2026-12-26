@@ -417,6 +417,21 @@ export function sessionRepository(o: Orm) {
         .orderBy(desc(session.startedAt));
     },
 
+    /** Workouts without a plan finished on `date`, oldest first (FR-9.13, DESIGN §7.2). */
+    async unplannedOn(date: LocalDate): Promise<Session[]> {
+      return o
+        .select()
+        .from(session)
+        .where(
+          and(
+            eq(session.status, 'completed'),
+            eq(session.kind, 'ad_hoc'),
+            eq(session.localDate, date),
+          ),
+        )
+        .orderBy(asc(session.startedAt));
+    },
+
     /**
      * The most recent completed sessions with a completed set of this skill (§7.11 exercise
      * detail). An exercise added and never done doesn't count.

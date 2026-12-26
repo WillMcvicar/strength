@@ -1,4 +1,4 @@
-// Button (DESIGN §6.5): primary, secondary, ghost or destructive. The label names the action
+// Button (DESIGN §6.5): primary, secondary, ghost or destructive (filled, or quiet). The label names the action
 // ("Start workout", "Increase all"), and it wraps rather than truncating at large text sizes.
 import { Pressable, StyleSheet, Text } from 'react-native';
 
@@ -6,7 +6,7 @@ import { useColors } from '../theme';
 import { radius, spacing, type ColorTokens } from '../tokens';
 import { useTypography } from '../typography';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive' | 'destructiveGhost';
 
 export interface ButtonProps {
   label: string;
@@ -25,6 +25,9 @@ function look(variant: ButtonVariant, c: ColorTokens) {
       return { fill: c.plateRed, text: c.onPlate, border: c.plateRed };
     case 'secondary':
       return { fill: c.surface, text: c.ink, border: c.line };
+    // Opens a confirmation, so it stays quiet; the sheet's own button is the red one.
+    case 'destructiveGhost':
+      return { fill: 'transparent', text: c.plateRedText, border: 'transparent' };
     case 'ghost':
       return { fill: 'transparent', text: c.plateBlue, border: 'transparent' };
   }

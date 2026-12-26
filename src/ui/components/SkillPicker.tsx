@@ -5,6 +5,7 @@
 // swapped isn't offered.
 import { useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { MuscleGroup } from '@/core/types';
 import { useSkillSearch } from '@/features/skillSearch';
@@ -12,7 +13,7 @@ import { useSkillSearch } from '@/features/skillSearch';
 import { useColors } from '../theme';
 import { spacing, touch } from '../tokens';
 import { useTypography } from '../typography';
-import { Button } from './Button';
+import { IconButton } from './IconButton';
 import { NO_FILTER, SkillFilters, type SkillFilterState } from './SkillFilters';
 
 export interface SkillPickerProps {
@@ -42,10 +43,13 @@ function OpenPicker({ title, muscle = null, exclude, onPick, onClose }: SkillPic
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
-      <View accessibilityViewIsModal style={[styles.screen, { backgroundColor: c.bg }]}>
-        <Text accessibilityRole="header" style={[type.display, { color: c.ink }]}>
-          {title}
-        </Text>
+      <SafeAreaView accessibilityViewIsModal style={[styles.screen, { backgroundColor: c.bg }]}>
+        <View style={styles.header}>
+          <Text accessibilityRole="header" style={[type.display, styles.grow, { color: c.ink }]}>
+            {title}
+          </Text>
+          <IconButton icon="close" label="Cancel" onPress={onClose} />
+        </View>
         <SkillFilters value={filter} onChange={setFilter} />
         <FlatList
           data={skills ?? []}
@@ -72,14 +76,15 @@ function OpenPicker({ title, muscle = null, exclude, onPick, onClose }: SkillPic
             </Pressable>
           )}
         />
-        <Button label="Cancel" variant="secondary" onPress={onClose} />
-      </View>
+      </SafeAreaView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, padding: spacing.screen, gap: spacing.md },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  grow: { flex: 1 },
   row: {
     minHeight: touch.min,
     justifyContent: 'center',

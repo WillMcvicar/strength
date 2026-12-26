@@ -18,6 +18,9 @@ import {
   type EditorExerciseView,
   type WorkoutEditorView,
 } from '@/features/workoutEditor';
+import { Checkbox } from '@/ui/components/Checkbox';
+import { Icon } from '@/ui/components/Icon';
+import { IconButton } from '@/ui/components/IconButton';
 import { BackHeader } from '@/ui/components/BackHeader';
 import { Button } from '@/ui/components/Button';
 import { ConfirmSheet } from '@/ui/components/ConfirmSheet';
@@ -199,7 +202,7 @@ function Editor({ workout: w }: { workout: WorkoutEditorView }) {
         {w.deletable && !w.isDeload && (
           <Button
             label="Delete workout"
-            variant="destructive"
+            variant="destructiveGhost"
             onPress={() => setSheet({ kind: 'delete' })}
           />
         )}
@@ -360,48 +363,43 @@ function ExerciseCard({
   const straight = e.sets.filter(isStraight);
   const grouped = !separate && straight.length > 0;
   const firstStraight = e.sets.findIndex(isStraight);
-  const icon = (label: string, spoken: string, onPress: () => void, disabled = false) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={spoken}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={[styles.icon, disabled && styles.off]}
-    >
-      <Text style={[type.title, { color: c.ink }]}>{label}</Text>
-    </Pressable>
-  );
   return (
     <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.line }]}>
       <View style={styles.row}>
         <Text accessibilityRole="header" style={[type.title, styles.grow, { color: c.ink }]}>
           {e.name}
         </Text>
-        {icon('↑', `Move ${e.name} up`, () => onMove(-1), e.first)}
-        {icon('↓', `Move ${e.name} down`, () => onMove(1), e.last)}
-        {icon('⋯', `More for ${e.name}`, onMenu)}
+        {/* Nothing to reorder with one exercise. */}
+        {!(e.first && e.last) && (
+          <>
+            <IconButton
+              icon="up"
+              label={`Move ${e.name} up`}
+              disabled={e.first}
+              onPress={() => onMove(-1)}
+            />
+            <IconButton
+              icon="down"
+              label={`Move ${e.name} down`}
+              disabled={e.last}
+              onPress={() => onMove(1)}
+            />
+          </>
+        )}
+        <IconButton icon="more" label={`More for ${e.name}`} onPress={onMenu} />
       </View>
       {e.supersetText && (
-        <Text style={[type.label, { color: c.plateBlue }]}>⇄ {e.supersetText}</Text>
+        <View style={styles.superset}>
+          <Icon name="swap" color={c.plateBlue} size={16} />
+          <Text style={[type.label, { color: c.plateBlue }]}>{e.supersetText}</Text>
+        </View>
       )}
       <Text style={[type.caption, { color: c.inkMuted }]}>
         {e.summary} · rest {restText}
         {e.notes ? ` · ${e.notes}` : ''}
       </Text>
       {straight.length > 1 && (
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityLabel="Same for all sets"
-          accessibilityState={{ checked: !separate }}
-          onPress={() => onSame(separate)}
-          style={styles.row}
-        >
-          <Text style={[type.title, { color: separate ? c.inkMuted : c.plateBlue }]}>
-            {separate ? '☐' : '☑'}
-          </Text>
-          <Text style={[type.body, { color: c.ink }]}>Same for all sets</Text>
-        </Pressable>
+        <Checkbox label="Same for all sets" checked={!separate} onChange={onSame} />
       )}
       {e.sets.map((s, i) => {
         if (grouped && isStraight(s) && i !== firstStraight) return null;
@@ -424,7 +422,7 @@ function ExerciseCard({
             <Text style={[type.body, styles.grow, { color: s.isWarmup ? c.inkMuted : c.ink }]}>
               {row.text}
             </Text>
-            <Text style={[type.body, { color: c.inkMuted }]}>✎</Text>
+            <Icon name="edit" color={c.inkMuted} size={18} />
           </Pressable>
         );
       })}
@@ -439,22 +437,17 @@ function ExerciseCard({
 }
 
 const styles = StyleSheet.create({
+  superset: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   screen: { flex: 1 },
   content: { padding: spacing.screen, gap: spacing.cardGap, paddingBottom: spacing.xl },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.card, gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: touch.min },
   grow: { flexGrow: 1, flexShrink: 1 },
-  icon: {
-    minWidth: touch.min,
-    minHeight: touch.min,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  off: { opacity: 0.3 },
   set: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignContent: 'center',
     alignItems: 'center',
     gap: spacing.sm,
     minHeight: touch.min,

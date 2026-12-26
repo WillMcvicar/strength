@@ -69,7 +69,7 @@ describe('AC-9 Offline', () => {
     await phone.type('Bench press one rep max in kg', '80');
     await phone.type('Overhead press one rep max in kg', '50');
     await phone.type('Deadlift one rep max in kg', '140');
-    await phone.tap("Don't know it? Estimate it for me", 0);
+    await phone.tap('Don’t know it? Estimate it for me', 0);
     await phone.tap('Next', 0);
     await phone.type('Test set weight in kg', '100');
     await phone.tap('Next', 0);
@@ -174,7 +174,7 @@ describe('accessibility of every screen (NFR-7, §7.17)', () => {
     check('setup 2');
     await phone.tap('Next');
     check('setup 3');
-    await phone.tap("Don't know it? Estimate it for me", 0);
+    await phone.tap('Don’t know it? Estimate it for me', 0);
     check('estimate 1');
     await phone.tap('Next', 0);
     check('estimate 2');

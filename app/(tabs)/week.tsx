@@ -1,15 +1,25 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useWeek, type WeekScreenView, type WeekWorkoutView } from '@/features/week';
 import { Button } from '@/ui/components/Button';
 import { EmptyState } from '@/ui/components/EmptyState';
+import { Icon } from '@/ui/components/Icon';
+import { IconButton } from '@/ui/components/IconButton';
 import { STATUS_LOOK, StatusChip } from '@/ui/components/StatusChip';
 import { formatDayOfMonth, formatWeekRange, spokenDay, spokenWeekRange } from '@/ui/format';
 import { useColors } from '@/ui/theme';
-import { radius, spacing, touch } from '@/ui/tokens';
+import { LARGE_TEXT, radius, spacing, touch } from '@/ui/tokens';
 import { useTypography } from '@/ui/typography';
 
 // Week (FR-8.1, FR-8.2, D-7, DESIGN §7.3): the calendar week from the week-start setting, with each
@@ -48,7 +58,7 @@ export default function WeekScreen() {
     return (
       <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: c.bg }]}>
         <Text accessibilityRole="alert" style={[type.body, styles.padded, { color: c.ink }]}>
-          Couldn&apos;t load this week. Close the app and open it again.
+          Couldn’t load this week. Close the app and open it again.
         </Text>
       </SafeAreaView>
     );
@@ -112,6 +122,7 @@ export default function WeekScreen() {
           </>
         ) : (
           <EmptyState
+            icon="calendar"
             message="No plan yet. Pick a ready-made plan to see your weeks here."
             actions={[{ label: 'Browse templates', onPress: () => router.push('/plans') }]}
           />
@@ -139,14 +150,13 @@ function WeekHeader({
   return (
     <View style={styles.header}>
       <View style={styles.stepper}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Previous week"
+        <IconButton
+          icon="back"
+          label="Previous week"
+          color={c.plateBlue}
+          size={26}
           onPress={onPrevious}
-          style={styles.arrow}
-        >
-          <Text style={[type.title, { color: c.plateBlue }]}>‹</Text>
-        </Pressable>
+        />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={week.isThisWeek ? `${spoken}, this week` : spoken}
@@ -155,18 +165,21 @@ function WeekHeader({
           onPress={onThisWeek}
           style={styles.range}
         >
-          <Text style={[type.title, { color: c.ink }]}>{formatWeekRange(start, end)}</Text>
+          <Text style={[type.title, styles.centred, { color: c.ink }]}>
+            {formatWeekRange(start, end)}
+          </Text>
+          {week.header && (
+            <Text style={[type.label, styles.centred, { color: c.inkMuted }]}>{week.header}</Text>
+          )}
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Next week"
+        <IconButton
+          icon="forward"
+          label="Next week"
+          color={c.plateBlue}
+          size={26}
           onPress={onNext}
-          style={styles.arrow}
-        >
-          <Text style={[type.title, { color: c.plateBlue }]}>›</Text>
-        </Pressable>
+        />
       </View>
-      {week.header && <Text style={[type.label, { color: c.inkMuted }]}>{week.header}</Text>}
     </View>
   );
 }
@@ -174,19 +187,22 @@ function WeekHeader({
 function WorkoutRow({ date, workout }: { date: string; workout: WeekWorkoutView }) {
   const c = useColors();
   const type = useTypography();
+  const large = useWindowDimensions().fontScale > LARGE_TEXT;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${spokenDay(date)}, ${workout.name}, ${STATUS_LOOK[workout.status].label}`}
       accessibilityHint="Opens the workout"
       onPress={() => router.push(`/workout/${workout.workoutId}`)}
-      style={styles.workout}
+      style={[styles.workout, large && styles.wrap]}
     >
-      <Text style={[type.body, styles.name, { color: c.ink }]}>{workout.name}</Text>
-      <StatusChip status={workout.status} />
-      <Text importantForAccessibility="no" style={[type.title, { color: c.inkMuted }]}>
-        ›
+      <Text style={[type.body, styles.name, large && styles.ownLine, { color: c.ink }]}>
+        {workout.name}
       </Text>
+      <View>
+        <StatusChip status={workout.status} />
+      </View>
+      <Icon name="forward" color={c.inkMuted} size={20} />
     </Pressable>
   );
 }
@@ -197,21 +213,18 @@ const styles = StyleSheet.create({
   content: { padding: spacing.screen, gap: spacing.cardGap },
   header: { gap: spacing.xs },
   stepper: { flexDirection: 'row', alignItems: 'center' },
-  arrow: {
-    minWidth: touch.min,
-    minHeight: touch.min,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   range: { flex: 1, minHeight: touch.min, alignItems: 'center', justifyContent: 'center' },
+  centred: { textAlign: 'center' },
   card: { borderWidth: 1, borderRadius: radius.card, paddingHorizontal: spacing.card },
   day: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   date: { minWidth: 64 },
   workouts: { flex: 1, minWidth: 160 },
   rest: { paddingVertical: spacing.cardGap },
+  wrap: { flexWrap: 'wrap' },
+  ownLine: { flexBasis: '100%' },
+  // No wrap at normal text sizes: a chip and an arrow always fit, and a wrapping row sits off centre.
   workout: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.sm,
     minHeight: touch.min,

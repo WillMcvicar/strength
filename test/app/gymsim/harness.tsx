@@ -53,6 +53,10 @@ jest.mock('@/features/launch', () => ({
     mockLaunch.reopened = true;
     return true;
   },
+  // The root layout opens it; the simulated phone has no root layout.
+  openAfterOnboarding: (href: string | null) => {
+    if (href) mockNav.pending.push({ kind: 'replace', href });
+  },
 }));
 
 let mockUuid = 0;
@@ -62,13 +66,14 @@ jest.mock('expo-crypto', () => ({
 
 export const mockNav = {
   params: {} as Record<string, string>,
-  pending: [] as { kind: 'push' | 'replace' | 'back'; href?: string }[],
+  pending: [] as { kind: 'push' | 'replace' | 'dismissTo' | 'back'; href?: string }[],
 };
 jest.mock('expo-router', () => ({
   router: {
     push: (href: string) => mockNav.pending.push({ kind: 'push', href }),
     navigate: (href: string) => mockNav.pending.push({ kind: 'push', href }),
     replace: (href: string) => mockNav.pending.push({ kind: 'replace', href }),
+    dismissTo: (href: string) => mockNav.pending.push({ kind: 'dismissTo', href }),
     back: () => mockNav.pending.push({ kind: 'back' }),
     canGoBack: () => true,
   },
@@ -538,6 +543,7 @@ export class Phone {
     for (const m of moves) {
       if (m.kind === 'push') this.stack.push(m.href!);
       else if (m.kind === 'replace') this.stack.splice(-1, 1, m.href!);
+      else if (m.kind === 'dismissTo') this.stack.splice(0, this.stack.length, m.href!);
       else this.stack.pop();
     }
     if (!this.stack.length) this.stack.push('/');

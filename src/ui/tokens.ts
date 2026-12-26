@@ -114,3 +114,6 @@ export const radius = { card: 12, sheet: 12, button: 10, chip: 999, setRow: 0 } 
 
 /** Minimum touch target, and the set row's "done" check (dp). */
 export const touch = { min: 48, setDone: 56 } as const;
+
+/** Above this OS text scale, rows that fit one line reflow instead (NFR-7, §6.3). */
+export const LARGE_TEXT = 1.2;

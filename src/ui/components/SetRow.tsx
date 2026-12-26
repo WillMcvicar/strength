@@ -3,7 +3,14 @@
 // set as planned, and a long press opens the set menu. Warm-ups are muted (FR-9.14), a top set is
 // labelled "TOP" with its target underneath (FR-9.2b), and a completion-only item is one large
 // checkbox (AC-37). Screen readers get the row as one element with custom actions (§7.17).
-import { Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type AccessibilityActionEvent,
+} from 'react-native';
 
 import type { Unit } from '@/core';
 
@@ -16,8 +23,10 @@ import {
   type RowSet,
 } from '../setText';
 import { useColors } from '../theme';
-import { radius, spacing, touch } from '../tokens';
+import { LARGE_TEXT, radius, spacing, touch } from '../tokens';
 import { useTypography } from '../typography';
+import { FigureText } from './FigureText';
+import { Icon } from './Icon';
 
 export interface SetRowProps {
   /** The working-set number; warm-ups and top sets are labelled instead. */
@@ -43,6 +52,7 @@ export function SetRow(props: SetRowProps) {
   const { number, set, exercise, unit, name, target, awaitingRpe = false, next = false } = props;
   const c = useColors();
   const type = useTypography();
+  const large = useWindowDimensions().fontScale > LARGE_TEXT;
   const done = set.status === 'completed';
   const ink = set.isWarmup ? c.inkMuted : c.ink;
   const load = loadText(set, exercise, unit);
@@ -85,8 +95,9 @@ export function SetRow(props: SetRowProps) {
         onLongPress={props.onMenu}
         style={[
           styles.row,
-          { backgroundColor: c.surfaceSunk, borderColor: next ? c.plateBlue : c.line },
-          next && styles.next,
+          next
+            ? [styles.next, { backgroundColor: c.surface, borderColor: c.plateBlue }]
+            : { backgroundColor: c.surfaceSunk, borderColor: c.surfaceSunk },
         ]}
       >
         {completionOnly ? (
@@ -100,6 +111,7 @@ export function SetRow(props: SetRowProps) {
             </Text>
             {load && (
               <Cell
+                wide
                 text={load.shown}
                 color={ink}
                 spoken={`Edit ${setName.toLowerCase()} load`}
@@ -126,14 +138,25 @@ export function SetRow(props: SetRowProps) {
           onPress={props.onDone}
           style={[
             styles.check,
+            large && awaitingRpe && styles.checkLarge,
             done
               ? { backgroundColor: c.plateGreen, borderColor: c.plateGreen }
-              : { borderColor: awaitingRpe ? c.plateBlue : c.line },
+              : {
+                  backgroundColor: c.surface,
+                  borderColor: awaitingRpe || next ? c.plateBlue : c.line,
+                },
           ]}
         >
-          <Text style={[type.label, { color: done ? c.onPlate : c.plateBlue }]}>
-            {done ? '✓' : set.status === 'failed' ? '✕' : awaitingRpe ? 'RPE?' : ''}
-          </Text>
+          {done ? (
+            <Icon name="check" color={c.onPlate} size={28} strokeWidth={3} />
+          ) : set.status === 'failed' ? (
+            <Icon name="close" color={c.inkMuted} size={24} />
+          ) : awaitingRpe ? (
+            <Text style={[type.label, { color: c.plateBlue }]}>RPE?</Text>
+          ) : (
+            // An outline of what a tap does; the set still to do has it in blue.
+            <Icon name="check" color={next ? c.plateBlue : c.line} size={24} />
+          )}
         </Pressable>
       </Pressable>
       {set.isTopSet && target ? (
@@ -151,22 +174,25 @@ function Cell({
   color,
   spoken,
   onPress,
+  wide = false,
 }: {
   text: string;
   color: string;
   spoken: string;
   onPress?: () => void;
+  /** The load, which is longer than the reps. */
+  wide?: boolean;
 }) {
-  const type = useTypography();
+  const large = useWindowDimensions().fontScale > LARGE_TEXT;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={spoken}
       disabled={!onPress}
       onPress={onPress}
-      style={styles.cell}
+      style={[styles.cell, wide && styles.wide, large && styles.cellLarge]}
     >
-      <Text style={[type.title, { color }]}>{text}</Text>
+      <FigureText text={text} color={color} />
     </Pressable>
   );
 }
@@ -182,10 +208,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
   },
-  next: { borderLeftWidth: 4 },
-  label: { minWidth: 36 },
+  // The thicker edge takes its width from the padding, so the numbers stay in line.
+  next: { borderLeftWidth: 4, paddingLeft: spacing.sm - 3 },
+  label: { minWidth: 32 },
   name: { flex: 1 },
-  cell: { flex: 1, minHeight: touch.min, justifyContent: 'center' },
+  cell: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    minWidth: touch.min,
+    minHeight: touch.min,
+    justifyContent: 'center',
+  },
+  wide: { flexGrow: 1.7 },
+  // As wide as its number, so the row wraps and "72.5" never splits across lines.
+  cellLarge: { flexShrink: 0, flexBasis: 'auto' },
   check: {
     width: touch.setDone,
     height: touch.setDone,
@@ -195,5 +232,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: 'auto',
   },
+  checkLarge: { width: 'auto', minWidth: touch.setDone, paddingHorizontal: spacing.sm },
   target: { paddingHorizontal: spacing.sm, paddingTop: spacing.xs },
 });
