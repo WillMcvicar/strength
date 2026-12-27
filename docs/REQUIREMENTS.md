@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Document version** | 1.10 (Settings and data safety) |
+| **Document version** | 1.11 (UI pass) |
 | **Date** | 27 December 2026 |
 | **Status** | Approved for the design phase |
 | **Platform** | iOS + Android (React Native, Expo) |
@@ -283,7 +283,8 @@ The app goes beyond the Notion version by letting the user choose from plan temp
     - Per skill, the user can **accept**, **edit** the value, or **keep current**.
     - **"Keep all current"** declines every suggestion. Nothing changes, and the next cycle uses the same loads.
     - Entering a value **lower** than current is allowed, after a confirmation prompt.
-  - **No automatic threshold:** missed sessions never block or change the suggestion. The user decides; the review simply shows the completion count.
+  - **No automatic threshold:** missed sessions never block or change the suggestion. The user decides; the review shows the completion count.
+    - When fewer than half of the cycle's sessions were completed, only the words change: the title is "Cycle 2 finished" rather than "Well done", and a note says the suggestions don't allow for the missed sessions, so the user can keep their current 1RMs (AC-73).
   - **Timing:**
     - Confirmed values apply from the **first week after the reviewed cycle** (the next cycle's first unlogged session, or the next phase if the cycle ended a phase), and are written to 1RM history.
     - If the review is dismissed, it stays **pending**. The Today screen shows a banner, and the next cycle uses the current values until the review is completed.
@@ -459,6 +460,7 @@ The app goes beyond the Notion version by letting the user choose from plan temp
 - **FR-9.12** The user can **edit or delete** past sessions from history.
 - **FR-9.13** The user can log an **ad-hoc workout** that is not part of any plan. Only one session can be in progress at a time.
 - **FR-9.14** **Warm-up sets:** sets can be marked as warm-ups, either in the prescription or added during a session.
+  - A warm-up added during a session is pre-filled with a lighter load than the working sets, which the user can change (AC-74).
   - Warm-ups are shown in a lighter style.
   - They **don't require RPE**.
   - They're **excluded** from PRs, e1RM, 1RM suggestions, double progression, total volume and set counts.
@@ -1099,6 +1101,15 @@ Suggested bottom tabs: **Today · Week · Plans · Progress · More** (More hold
 - **AC-72 A rule smaller than one increment**
   - **Given** an overhead press 1RM of 40 kg, a +2.5% rule and a 2.5 kg increment
   - **Then** 40 × 1.025 = 41 would round back to 40 kg, so the review suggests 42.5 kg (one increment more), labelled "+2.5% rule"
+- **AC-73 Review of a mostly missed cycle**
+  - **Given** the AC-14 review, after a cycle with only 2/6 sessions completed
+  - **Then** it is titled "Cycle 2 finished", shows "2 of 6 sessions", and notes that the suggestions don't allow for the missed sessions
+  - **And** it still suggests 115 kg; with 3/6 sessions completed it reads "Well done — Cycle 2 complete!"
+- **AC-74 Added warm-up**
+  - **Given** working sets at 90 kg × 5 and a 2.5 kg increment
+  - **When** the user adds a warm-up set, then another
+  - **Then** the first is pre-filled at 45 kg × 5 (half of 90) and the second at 67.5 kg × 5 (halfway from 45 to 90)
+  - **And** both can be edited, and neither counts towards PRs, e1RM or volume
 
 ---
 
@@ -1206,7 +1217,7 @@ Each release is shippable on its own. Build only what is tagged for the current 
   - FR-3.9 (Final Review without Test Day)
   - FR-3.10–3.12 and FR-3.14–3.15
 - **Engineering:** all NFRs
-- **Acceptance tests:** AC-1 to AC-12, AC-14 to AC-17, AC-19, AC-20, AC-23 to AC-31, AC-35 to AC-45, AC-47 to AC-51, AC-53 to AC-57, AC-60 to AC-66, AC-68 to AC-72
+- **Acceptance tests:** AC-1 to AC-12, AC-14 to AC-17, AC-19, AC-20, AC-23 to AC-31, AC-35 to AC-45, AC-47 to AC-51, AC-53 to AC-57, AC-60 to AC-66, AC-68 to AC-74
 
 ### v1.1 — Periodisation
 **Goal:** support real blocks and peaking.
@@ -1283,3 +1294,4 @@ See §8 Future Considerations.
 | 1.8 | 18 Dec 2026 | Plan builder (design decision D-48): FR-2.4 gives a new plan the estimated rule with a +2.5% fallback; FR-2.12 lets a draft's deload be removed; new FR-4.16 deletes any plan, keeping its history and PRs (v1.0). No acceptance-criterion changes. |
 | 1.9 | 20 Dec 2026 | Skill Library (design decision D-49): FR-1.3 fixes a built-in skill's fields apart from its increments and archive flag, and makes names unique; FR-1.4's muscle filter matches secondary muscles too; FR-1.10 also locks tracking type and load convention while a draft or running plan uses the skill. No acceptance-criterion changes. |
 | 1.10 | 27 Dec 2026 | Settings and data safety (design decision D-50): FR-12.8 counts the 30 days from the end of onboarding when nothing has been exported; NFR-4 keeps the automatic pre-import backup inside the app, and exports the user's changes to built-in skills. No acceptance-criterion changes. |
+| 1.11 | 27 Dec 2026 | UI pass (design decision D-51): FR-3.8 changes the review's wording, never its suggestions, after a cycle with fewer than half its sessions completed; FR-9.14 pre-fills a warm-up added during a session. New acceptance criteria AC-73 and AC-74 (v1.0). |

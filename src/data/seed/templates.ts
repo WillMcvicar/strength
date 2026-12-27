@@ -238,7 +238,7 @@ export const SEED_TEMPLATES: readonly SeedTemplate[] = [
     id: 'tpl_beginner_strength',
     name: 'Beginner Strength',
     description:
-      'Thirteen weeks of full-body training three days a week, built around five sets of five on the main lifts. Loads step up after every two-week cycle, with a deload in week 7.',
+      'Thirteen weeks of full-body training three days a week, built around five sets of five on the main lifts. After each two-week cycle the app suggests heavier loads for you to confirm. Week 7 is a deload.',
     sessionsPerWeek: 3,
     deloadAfterWeek: 6,
     block: STRENGTH_BLOCK,
@@ -247,7 +247,7 @@ export const SEED_TEMPLATES: readonly SeedTemplate[] = [
     id: 'tpl_beginner_hypertrophy',
     name: 'Beginner Hypertrophy',
     description:
-      'Thirteen weeks of full-body training three days a week, in the 8–12 rep range for size. Loads step up 2.5% after every two-week cycle, with a deload in week 7.',
+      'Thirteen weeks of full-body training three days a week, in the 8–12 rep range for size. After each two-week cycle the app suggests adding 2.5%, for you to confirm. Week 7 is a deload.',
     sessionsPerWeek: 3,
     deloadAfterWeek: 6,
     block: HYPERTROPHY_BLOCK,

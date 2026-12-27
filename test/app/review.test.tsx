@@ -57,6 +57,7 @@ const REVIEW: ReviewView = {
   status: 'pending',
   title: 'Well done — Cycle 2 complete!',
   summary: '6 of 6 sessions',
+  mostlyMissed: false,
   showTip: false,
   isOldest: true,
   unit: 'kg',
@@ -223,6 +224,13 @@ describe('the review screen (§7.8)', () => {
     expect(screen.getByRole('button', { name: 'Set a Back squat 1RM' })).toBeTruthy();
     // Nothing to increase, so the button confirms what's chosen.
     expect(screen.getByRole('button', { name: 'Confirm 1RMs' })).toBeTruthy();
+  });
+
+  it('AC-73: says the suggestions don’t allow for a mostly missed cycle', async () => {
+    show({ mostlyMissed: true, title: 'Cycle 2 finished', summary: '2 of 6 sessions' });
+    await render(<ReviewScreen />);
+    expect(screen.getByText(/fewer than half of this cycle’s sessions/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Keep all current' })).toBeTruthy();
   });
 
   it('shows the first-review tip until "Got it" (FR-6.2)', async () => {

@@ -113,6 +113,26 @@ const complete = async (
   return outcome!;
 };
 
+describe('AC-73 Review of a mostly missed cycle', () => {
+  it('drops the congratulations under half the sessions, and changes no suggestion', async () => {
+    const pending = await cycleTwoPending();
+    const reviewed = async (sessionsCompleted: number) => {
+      await repositories(db).reviews.update(pending.id, { sessionsCompleted });
+      return (await readReview(db, pending.id))!;
+    };
+    expect(await reviewed(2)).toMatchObject({
+      title: 'Cycle 2 finished',
+      summary: '2 of 6 sessions',
+      mostlyMissed: true,
+      items: [{ previousOneRmKg: 110, suggestedOneRmKg: 115 }],
+    });
+    expect(await reviewed(3)).toMatchObject({
+      title: 'Well done — Cycle 2 complete!',
+      mostlyMissed: false,
+    });
+  });
+});
+
 describe('AC-14 Cycle Review: increase', () => {
   it('reads "Well done — Cycle 2 complete!" with 115 kg (TM 103.5), and Increase all applies it', async () => {
     const pending = await cycleTwoPending();

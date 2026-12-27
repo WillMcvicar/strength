@@ -103,6 +103,12 @@ function Review({ review, ending }: { review: ReviewView; ending: boolean }) {
           {review.title}
         </Text>
         <Text style={[type.body, { color: c.inkMuted }]}>{review.summary}</Text>
+        {review.mostlyMissed && (
+          <Text style={[type.body, { color: c.ink }]}>
+            You did fewer than half of this cycle’s sessions. The suggestions don’t allow for that,
+            so keep your current 1RMs if you’d rather repeat these loads.
+          </Text>
+        )}
         {review.showTip && (
           <TipCard tip="tip_first_review" onDismiss={() => void actions.dismissTip()} />
         )}

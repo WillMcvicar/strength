@@ -48,14 +48,14 @@ and item 12 in Slice 13 (**D-49**).
 | Before the start date, the week strip calls Monday and Tuesday "rest day" (Sam started on a Wednesday). | Sam | The card says "Your plan starts Wed 16 Sep", and the strip reads "before your plan starts" to screen readers. |
 | After a workout without a plan, Today still says "Rest day" and doesn't mention it. | Priya | Today lists it as "Workout done" with its length, and it opens in History. |
 | Setup step 2 names slots by week and workout only. Beginner Strength has two phases, so "Week A · Full body A" appears twice. | Sam | The days are listed under their phase's name. |
+| Beginner Strength says "Loads step up after every two-week cycle", which reads as automatic. Increases come from Cycle Reviews the lifter confirms (FR-3.8). | Sam | Both beginner templates now say the app suggests increases "for you to confirm" (D-51). |
+| "Add warm-up set" adds a row with no load or reps, so both are typed by hand. | Will | Pre-filled halfway to the working load, for 5 reps (D-51, AC-74). |
 
 ### Not fixed yet
 
 | Finding | Who | Where it belongs |
 |---|---|---|
-| Beginner Strength says "Loads step up after every two-week cycle", which reads as automatic. Increases come from Cycle Reviews the lifter confirms (FR-3.8). | Sam | Template copy review, before v1.0. |
 | The top-set tip says "Pick a weight that lands on the target RPE, then log it honestly. These sets drive your 1RM suggestions." DESIGN §7.6 has different wording. | Will | Copy review (DESIGN §7.16: the product owner reviews tip copy before v1.0). |
-| "Add warm-up set" adds a row with no load or reps, so both are typed by hand. | Will | By design (D-40 (4): nothing prescribed). Pre-filling it needs a spec change. |
 | Editing a past session while another is in progress updates the open session's "Last:" line but not its pre-filled loads. Loads are snapshotted at start, as designed, but it surprised Will. | Will | Watch for it in round 2. |
 
 ### What a simulation can't show

@@ -360,6 +360,57 @@ describe('newSet (FR-9.4, FR-9.14)', () => {
     });
   });
 
+  describe('AC-74 Added warm-up', () => {
+    const kg = { warmup: true, unit: 'kg', increment: 2.5 } as const;
+    const values = (sets: SetLog[], options: Parameters<typeof newSet>[1] = kg) => {
+      const { reps, loadKg, timeSec } = newSet(sets, options).prefill;
+      return { reps, loadKg, timeSec };
+    };
+    const warm = (loadKg: number | null) => logged({ id: 'w', isWarmup: true, loadKg });
+
+    it('starts at half the first working set, then goes halfway from the last warm-up', () => {
+      // 90 / 2 = 45; (45 + 90) / 2 = 67.5; 97.5 / 2 = 48.75 → 47.5, ties down.
+      expect(values([logged({})])).toEqual({ reps: 5, loadKg: 45, timeSec: null });
+      expect(values([warm(45), logged({})]).loadKg).toBe(67.5);
+      expect(values([logged({ loadKg: 97.5, reps: 1 })])).toMatchObject({ reps: 5, loadKg: 47.5 });
+    });
+
+    it('rounds in the display unit', () => {
+      // 90 kg = 198.4 lb; half is 99.2 → 100 lb.
+      const lb = { warmup: true, unit: 'lb', increment: 5 } as const;
+      expect(values([logged({})], lb).loadKg).toBeCloseTo(100 * 0.45359237, 9);
+    });
+
+    it('is a warm-up with nothing prescribed, after the warm-ups already there', () => {
+      expect(newSet([warm(45), logged({})], kg)).toMatchObject({
+        position: 1,
+        prefill: { setIndex: 2, isWarmup: true, prescribedLoadKg: null, targetRpeMin: null },
+      });
+    });
+
+    it('never goes above the working load, nor below one increment', () => {
+      expect(values([warm(95), logged({})]).loadKg).toBe(90);
+      expect(values([logged({ loadKg: 2.5 })]).loadKg).toBe(2.5);
+      // Assisted (negative) and bodyweight-only loads have no lighter half: the same load.
+      expect(values([logged({ loadKg: -20 })]).loadKg).toBe(-20);
+      expect(values([logged({ loadKg: 0 })]).loadKg).toBe(0);
+    });
+
+    it('copies the low end of the reps, or the time, when there is no load', () => {
+      const none = { loadKg: null, prescribedLoadKg: null };
+      expect(values([logged({ ...none, prescribedRepsMin: 8, reps: 10 })])).toEqual({
+        reps: 8,
+        loadKg: null,
+        timeSec: null,
+      });
+      expect(values([logged({ ...none, prescribedRepsMin: null, reps: 10 })]).reps).toBe(10);
+      expect(
+        values([logged({ ...none, prescribedRepsMin: null, reps: null, timeSec: 45 })]),
+      ).toEqual({ reps: null, loadKg: null, timeSec: 45 });
+      expect(values([])).toEqual({ reps: null, loadKg: null, timeSec: null });
+    });
+  });
+
   it('never copies a top set: an extra set after one is a back-off set with no prescription', () => {
     const [prefill] = [
       newSet([logged({ isTopSet: true, isAmrap: true })], { warmup: false }).prefill,
@@ -373,7 +424,7 @@ describe('newSet (FR-9.4, FR-9.14)', () => {
       logged({ id: 'a', setIndex: 2 }),
       logged({ id: 'b', setIndex: 3 }),
     ];
-    const { position, prefill } = newSet(sets, { warmup: true });
+    const { position, prefill } = newSet(sets, { warmup: true, unit: 'kg', increment: 2.5 });
     expect(position).toBe(1);
     expect(prefill).toMatchObject({
       setIndex: 2,
@@ -381,8 +432,9 @@ describe('newSet (FR-9.4, FR-9.14)', () => {
       prescribedLoadKg: null,
       prescribedRepsMin: null,
       targetRpeMin: null,
-      reps: null,
-      loadKg: null,
+      // (60 + 90) / 2 = 75 (D-51).
+      reps: 5,
+      loadKg: 75,
     });
   });
 

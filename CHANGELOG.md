@@ -18,6 +18,10 @@ SRS §11 (v1.0 Core Loop, v1.1 Periodisation, v1.2 Insight & Polish).
     you are.
   - Sheets clear the notch, the home bar and the keyboard.
   - At large text sizes, set and week rows wrap; numbers no longer split across lines.
+  - "Add warm-up set" fills in a lighter load, halfway to the working sets (AC-74).
+  - After a cycle with fewer than half its sessions done, the review no longer says "Well done",
+    and says its suggestions don't allow for the missed sessions (AC-73).
+  - The beginner templates say the app suggests increases for you to confirm.
   - Today says when a plan hasn't started yet, and lists workouts done without a plan.
 - "Estimate it for me" saves the test set in History as a "1RM estimate" workout, and it counts for
   PRs (FR-3.3a).

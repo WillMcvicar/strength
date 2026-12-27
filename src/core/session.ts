@@ -2,8 +2,17 @@
 // be marked complete (FR-3.12, FR-9.2, FR-9.2a, FR-9.2b, FR-9.3, FR-9.14).
 import { progressionReps } from './doubleProgression';
 import { prescribedLoadKg } from './loads';
+import { roundLoadKg } from './rounding';
 import { LOADED_TRACKING as LOADED } from './tracking';
-import type { CycleSet, DoubleProgressionState, LoadContext, SetLog, TrackingType } from './types';
+import type {
+  CycleSet,
+  DoubleProgressionState,
+  LoadContext,
+  SetLog,
+  TrackingType,
+  Unit,
+} from './types';
+import { toKg } from './units';
 
 /** A `set_log` row as it is written at session start, before any ids or results. */
 export type SetPrefill = Omit<
@@ -147,20 +156,61 @@ const BLANK: Omit<SetPrefill, 'setIndex' | 'isWarmup'> = {
   timeSec: null,
 };
 
+/** Reps of an added warm-up on a loaded exercise, as in the plan builder (D-48). */
+const WARMUP_REPS = 5;
+
+/**
+ * An added warm-up's values (D-51): halfway from the last warm-up's load (or nothing) to the
+ * first working set's, so each one added steps closer. Without a load, the working set's own low
+ * end of the reps, or its time.
+ */
+function warmupValues(
+  sets: readonly SetLog[],
+  unit: Unit,
+  increment: number,
+): Pick<SetValues, 'reps' | 'loadKg' | 'timeSec'> {
+  const working = sets.find((s) => !s.isWarmup);
+  if (!working) return { reps: null, loadKg: null, timeSec: null };
+  const target = working.loadKg;
+  if (target === null) {
+    return {
+      reps: working.prescribedRepsMin ?? working.reps,
+      loadKg: null,
+      timeSec: working.timeSec,
+    };
+  }
+  const from = sets.filter((s) => s.isWarmup).at(-1)?.loadKg ?? 0;
+  const halfway = Math.max(
+    roundLoadKg((from + target) / 2, unit, increment),
+    toKg(increment, unit),
+  );
+  // Assisted loads are negative, and halving one would make it harder.
+  const loadKg = target > 0 ? Math.min(halfway, target) : target;
+  return { reps: WARMUP_REPS, loadKg, timeSec: null };
+}
+
 /**
  * A set added during a session (FR-9.4, FR-9.14), and where it goes among the exercise's sets
  * (a 0-based position; the caller renumbers). A warm-up goes after the existing warm-ups with
- * nothing prescribed. A working set goes last and copies the last working set, so "done as
- * planned" logs what the lifter just did, except that a top set or AMRAP is never copied: the
- * extra set is a plain back-off set with only its values carried over.
+ * nothing prescribed, only suggested values (D-51). A working set goes last and copies the last
+ * working set, so "done as planned" logs what the lifter just did, except that a top set or AMRAP
+ * is never copied: the extra set is a plain back-off set with only its values carried over.
  */
 export function newSet(
   sets: readonly SetLog[],
-  { warmup }: { warmup: boolean },
+  options: { warmup: false } | { warmup: true; unit: Unit; increment: number },
 ): { position: number; prefill: SetPrefill } {
-  if (warmup) {
+  if (options.warmup) {
     const position = sets.filter((s) => s.isWarmup).length;
-    return { position, prefill: { ...BLANK, setIndex: position + 1, isWarmup: true } };
+    return {
+      position,
+      prefill: {
+        ...BLANK,
+        ...warmupValues(sets, options.unit, options.increment),
+        setIndex: position + 1,
+        isWarmup: true,
+      },
+    };
   }
   const last = [...sets].reverse().find((s) => !s.isWarmup);
   const position = sets.length;
