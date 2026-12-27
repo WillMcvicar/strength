@@ -43,7 +43,8 @@ import {
 } from '@/features/session';
 import { Button } from '@/ui/components/Button';
 import { EffortPicker } from '@/ui/components/EffortPicker';
-import { targetEffort } from '@/ui/components/ExerciseCard';
+import { targetEffort, targetText } from '@/ui/components/ExerciseCard';
+import { IconButton } from '@/ui/components/IconButton';
 import { InfoTip } from '@/ui/components/InfoTip';
 import { spokenLoad } from '@/ui/components/LoadText';
 import { RestTimerBar } from '@/ui/components/RestTimerBar';
@@ -254,14 +255,11 @@ function Session({ session, pastEdit = false }: { session: SessionView; pastEdit
         </View>
       ) : (
         <View style={[styles.header, { borderColor: c.line }]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close workout"
+          <IconButton
+            icon="close"
+            label="Close workout"
             onPress={() => setSheet({ kind: 'close' })}
-            style={styles.iconButton}
-          >
-            <Text style={[type.title, { color: c.ink }]}>✕</Text>
-          </Pressable>
+          />
           <Text accessibilityRole="header" style={[type.title, styles.title, { color: c.ink }]}>
             {session.name}
           </Text>
@@ -279,130 +277,152 @@ function Session({ session, pastEdit = false }: { session: SessionView; pastEdit
         </View>
       )}
 
-      <ScrollView ref={scroll} contentContainerStyle={styles.content}>
+      <ScrollView
+        ref={scroll}
+        contentContainerStyle={styles.content}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
         {session.exercises.length === 0 && (
           <Text style={[type.body, { color: c.inkMuted }]}>
             No exercises yet. Add one to start logging.
           </Text>
         )}
-        {session.exercises.map((exercise) => (
-          <View
-            key={exercise.id}
-            onLayout={(e) => exerciseY.current.set(exercise.id, e.nativeEvent.layout.y)}
-            style={[
-              styles.card,
-              { backgroundColor: c.surface, borderColor: c.line },
-              exercise.supersetGroup !== null && {
-                borderLeftWidth: 4,
-                borderLeftColor: c.plateBlue,
-              },
-            ]}
-          >
-            <View style={styles.exerciseHeader}>
-              <Text accessibilityRole="header" style={[type.title, styles.title, { color: c.ink }]}>
-                {exercise.name}
-              </Text>
-              {exercise.tmKg !== null && (
-                <>
-                  <Text style={[type.label, { color: c.inkMuted }]}>
-                    TM {formatLoad(exercise.tmKg, session.unit)}
-                  </Text>
-                  <InfoTip term="tm" />
-                </>
-              )}
-              {exercise.increase && (
+        {session.exercises.map((exercise) => {
+          const target = exercise.target && targetText(exercise.target);
+          return (
+            <View
+              key={exercise.id}
+              onLayout={(e) => exerciseY.current.set(exercise.id, e.nativeEvent.layout.y)}
+              style={[
+                styles.card,
+                { backgroundColor: c.surface, borderColor: c.line },
+                exercise.supersetGroup !== null && {
+                  borderLeftWidth: 4,
+                  borderLeftColor: c.plateBlue,
+                },
+              ]}
+            >
+              <View style={styles.exerciseHeader}>
                 <Text
-                  accessibilityLabel={`Load up ${spokenLoad(exercise.increase.kg, session.unit)} since last time`}
-                  style={[type.label, { color: c.plateGreen }]}
+                  accessibilityRole="header"
+                  style={[type.title, styles.title, { color: c.ink }]}
                 >
-                  {exercise.increase.text}
+                  {exercise.name}
                 </Text>
-              )}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`More for ${exercise.name}`}
-                onPress={() => setSheet({ kind: 'exercise', exerciseId: exercise.id })}
-                style={styles.iconButton}
-              >
-                <Text style={[type.title, { color: c.ink }]}>⋯</Text>
-              </Pressable>
-            </View>
-            {exercise.supersetGroup !== null && (
-              <Text style={[type.caption, { color: c.plateBlue }]}>Superset</Text>
-            )}
-            {exercise.lastTime && (
-              <Text style={[type.caption, { color: c.inkMuted }]}>{exercise.lastTime}</Text>
-            )}
-            {exercise.reduceHint && (
-              // Neutral, never a warning: the app doesn't lower loads by itself (FR-3.15).
-              <Text style={[type.caption, { color: c.inkMuted }]}>
-                Consider reducing the load: the bottom of the range was missed twice in a row.
-              </Text>
-            )}
-            {exercise.notes && (
-              <Text style={[type.caption, { color: c.inkMuted }]}>Note: {exercise.notes}</Text>
-            )}
-            {exercise.sets.map((set) => (
-              <View key={set.id} style={styles.setBlock}>
-                {set.id === firstTopSetId && session.tips.topSet && (
-                  <TipCard
-                    tip="tip_top_set"
-                    onDismiss={() => void actions.dismissTip('tip_top_set')}
-                  />
-                )}
-                <SetRow
-                  number={set.number}
-                  set={set}
-                  exercise={exercise.exercise}
-                  unit={session.unit}
-                  name={exercise.name}
-                  target={
-                    set.topSetTarget
-                      ? targetEffort(set.topSetTarget.rpe, { reps: set.topSetTarget.reps }, true)
-                          .shown
-                      : null
-                  }
-                  awaitingRpe={awaitingRpe.has(set.id)}
-                  next={set.id === next}
-                  onDone={() => void tick(exercise, set)}
-                  onEditLoad={() => setEditing({ setId: set.id, field: 'load' })}
-                  onEditReps={() =>
-                    setEditing({
-                      setId: set.id,
-                      field: exercise.exercise.trackingType === 'time' ? 'time' : 'reps',
-                    })
-                  }
-                  onMenu={() => setSheet({ kind: 'set', setId: set.id })}
-                />
-                {(awaitingRpe.has(set.id) || optionalPicker === set.id) && (
+                {exercise.tmKg !== null && (
                   <>
-                    {session.tips.rpePicker && (
-                      <TipCard
-                        tip="tip_rpe_picker"
-                        onDismiss={() => void actions.dismissTip('tip_rpe_picker')}
-                      />
-                    )}
-                    <RpePicker
-                      target={set.targetRpe}
-                      required={awaitingRpe.has(set.id)}
-                      onPick={(rpe) => void pickRpe(set, rpe)}
-                      onSkip={() => {
-                        setOptionalPicker(null);
-                        if (session.tips.rpePicker) void actions.dismissTip('tip_rpe_picker');
-                      }}
-                    />
+                    <Text style={[type.label, { color: c.inkMuted }]}>
+                      TM {formatLoad(exercise.tmKg, session.unit)}
+                    </Text>
+                    <InfoTip term="tm" />
                   </>
                 )}
+                {exercise.increase && (
+                  <Text
+                    accessibilityLabel={`Load up ${spokenLoad(exercise.increase.kg, session.unit)} since last time`}
+                    style={[type.label, { color: c.plateGreen }]}
+                  >
+                    {exercise.increase.text}
+                  </Text>
+                )}
+                <IconButton
+                  icon="more"
+                  inset
+                  label={`More for ${exercise.name}`}
+                  onPress={() => setSheet({ kind: 'exercise', exerciseId: exercise.id })}
+                />
               </View>
-            ))}
-            <Button
-              label="+ Add set"
-              accessibilityLabel={`Add a set to ${exercise.name}`}
-              variant="ghost"
-              onPress={() => void actions.addSet(exercise.id).then(report)}
-            />
-          </View>
-        ))}
+              {exercise.supersetGroup !== null && (
+                <Text style={[type.caption, { color: c.plateBlue }]}>Superset</Text>
+              )}
+              {(target || exercise.lastTime) && (
+                <View>
+                  {target && (
+                    <Text
+                      accessibilityLabel={`Target: ${target.spoken}`}
+                      style={[type.label, { color: c.ink }]}
+                    >
+                      {target.shown}
+                    </Text>
+                  )}
+                  {exercise.lastTime && (
+                    <Text style={[type.caption, { color: c.inkMuted }]}>{exercise.lastTime}</Text>
+                  )}
+                </View>
+              )}
+              {exercise.reduceHint && (
+                // Neutral, never a warning: the app doesn't lower loads by itself (FR-3.15).
+                <Text style={[type.caption, { color: c.inkMuted }]}>
+                  Consider reducing the load: the bottom of the range was missed twice in a row.
+                </Text>
+              )}
+              {exercise.notes && (
+                <Text style={[type.caption, { color: c.inkMuted }]}>Note: {exercise.notes}</Text>
+              )}
+              {exercise.sets.map((set) => (
+                <View key={set.id} style={styles.setBlock}>
+                  {set.id === firstTopSetId && session.tips.topSet && (
+                    <TipCard
+                      tip="tip_top_set"
+                      onDismiss={() => void actions.dismissTip('tip_top_set')}
+                    />
+                  )}
+                  <SetRow
+                    number={set.number}
+                    set={set}
+                    exercise={exercise.exercise}
+                    unit={session.unit}
+                    name={exercise.name}
+                    target={
+                      set.topSetTarget
+                        ? targetEffort(set.topSetTarget.rpe, { reps: set.topSetTarget.reps }, true)
+                            .shown
+                        : null
+                    }
+                    awaitingRpe={awaitingRpe.has(set.id)}
+                    next={set.id === next}
+                    onDone={() => void tick(exercise, set)}
+                    onEditLoad={() => setEditing({ setId: set.id, field: 'load' })}
+                    onEditReps={() =>
+                      setEditing({
+                        setId: set.id,
+                        field: exercise.exercise.trackingType === 'time' ? 'time' : 'reps',
+                      })
+                    }
+                    onMenu={() => setSheet({ kind: 'set', setId: set.id })}
+                  />
+                  {(awaitingRpe.has(set.id) || optionalPicker === set.id) && (
+                    <>
+                      {session.tips.rpePicker && (
+                        <TipCard
+                          tip="tip_rpe_picker"
+                          onDismiss={() => void actions.dismissTip('tip_rpe_picker')}
+                        />
+                      )}
+                      <RpePicker
+                        target={set.targetRpe}
+                        required={awaitingRpe.has(set.id)}
+                        onPick={(rpe) => void pickRpe(set, rpe)}
+                        onSkip={() => {
+                          setOptionalPicker(null);
+                          if (session.tips.rpePicker) void actions.dismissTip('tip_rpe_picker');
+                        }}
+                      />
+                    </>
+                  )}
+                </View>
+              ))}
+              <Button
+                label="+ Add set"
+                accessibilityLabel={`Add a set to ${exercise.name}`}
+                variant="ghost"
+                onPress={() => void actions.addSet(exercise.id).then(report)}
+              />
+            </View>
+          );
+        })}
 
         <Button
           label="+ Add exercise"
@@ -548,7 +568,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   content: { padding: spacing.screen, gap: spacing.cardGap },
-  card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.card, gap: spacing.sm },
+  // "+ Add set" brings its own space at the bottom.
+  card: {
+    borderWidth: 1,
+    borderRadius: radius.card,
+    padding: spacing.card,
+    paddingBottom: spacing.xs,
+    gap: spacing.sm,
+  },
   exerciseHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
   setBlock: { gap: spacing.xs },
   details: { gap: spacing.sm },
@@ -556,6 +583,6 @@ const styles = StyleSheet.create({
     minHeight: touch.min * 2,
     borderWidth: 1,
     borderRadius: radius.button,
-    padding: spacing.sm,
+    padding: spacing.md,
   },
 });

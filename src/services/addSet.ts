@@ -1,5 +1,5 @@
 // Add a set, or a warm-up, to an exercise for this session only (DESIGN §7.6; FR-9.4, FR-9.14).
-import { newSet } from '@/core';
+import { incrementFor, newSet } from '@/core';
 import type { Db } from '@/data/db';
 import { repositories } from '@/data/repositories';
 
@@ -20,7 +20,17 @@ export function addSet(
     if (!found.ok) return found;
 
     const sets = await r.sessions.setsOf(found.exercise.id);
-    const { position, prefill } = newSet(sets, { warmup: input.warmup ?? false });
+    const [settings, skill] = await Promise.all([
+      r.settings.get(),
+      r.skills.get(found.exercise.skillId),
+    ]);
+    const { unit } = settings;
+    const { position, prefill } = newSet(
+      sets,
+      input.warmup
+        ? { warmup: true, unit, increment: incrementFor(skill ?? {}, settings, unit) }
+        : { warmup: false },
+    );
     const setLogId = ctx.newId();
     // Inserted past the highest index, then renumbered into place.
     await r.sessions.insertSet({

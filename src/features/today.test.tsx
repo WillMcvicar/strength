@@ -9,6 +9,7 @@ import { DatabaseProvider } from '@/features/database';
 import { useToday } from '@/features/today';
 import { repositories } from '@/data/repositories';
 import { finishSession } from '@/services/finishSession';
+import { startAdHocSession } from '@/services/startAdHocSession';
 import { startPlan } from '@/services/startPlan';
 import { startSession } from '@/services/startSession';
 
@@ -71,7 +72,7 @@ describe('useToday (FR-7)', () => {
     expect(result.current).toMatchObject({ card: { kind: 'no_plan' }, plan: null });
   });
 
-  it("shows Monday's workout with calculated loads and duration (FR-7.2)", async () => {
+  it('shows Monday’s workout with calculated loads and duration (FR-7.2)', async () => {
     await startBeginner();
     const { result } = await renderHook(() => useToday('2026-09-14'), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('ready'));
@@ -178,8 +179,43 @@ describe('useToday with a session (FR-9.1, FR-9.10, §7.2)', () => {
   });
 });
 
+describe('useToday around the plan (FR-7.4, FR-9.13)', () => {
+  const at = (now: string) => ({ today: '2026-09-15', now, newId: idSequence() });
+
+  it('gives the first day while the plan is still ahead, and nothing from then on', async () => {
+    await startBeginner();
+    const before = await renderHook(() => useToday('2026-09-13'), { wrapper });
+    await waitFor(() => expect(before.result.current.status).toBe('ready'));
+    expect(before.result.current).toMatchObject({
+      card: { kind: 'rest' },
+      plan: { startsOn: '2026-09-14' },
+    });
+    const first = await renderHook(() => useToday('2026-09-14'), { wrapper });
+    await waitFor(() => expect(first.result.current.status).toBe('ready'));
+    expect(first.result.current).toMatchObject({ plan: { startsOn: null } });
+  });
+
+  it('lists a workout without a plan once finished, on its own day only', async () => {
+    const started = await startAdHocSession(db, {}, at('2026-09-15T18:00:00.000Z'));
+    if (!started.ok) throw new Error('not started');
+    const open = await renderHook(() => useToday('2026-09-15'), { wrapper });
+    await waitFor(() => expect(open.result.current.status).toBe('ready'));
+    expect(open.result.current).toMatchObject({ unplanned: [] });
+
+    await finishSession(db, { sessionId: started.sessionId }, at('2026-09-15T18:30:00.000Z'));
+    const done = await renderHook(() => useToday('2026-09-15'), { wrapper });
+    await waitFor(() => expect(done.result.current.status).toBe('ready'));
+    expect(done.result.current).toMatchObject({
+      unplanned: [{ sessionId: started.sessionId, name: 'Workout', durationMin: 30 }],
+    });
+    const next = await renderHook(() => useToday('2026-09-16'), { wrapper });
+    await waitFor(() => expect(next.result.current.status).toBe('ready'));
+    expect(next.result.current).toMatchObject({ unplanned: [] });
+  });
+});
+
 describe('useToday with double progression (FR-7.2, FR-3.15)', () => {
-  it("shows Friday's curl at the working load Monday's Full body A moved it to", async () => {
+  it('shows Friday’s curl at the working load Monday’s Full body A moved it to', async () => {
     const CURL = 'skill_dumbbell_curl';
     const { logAndFinish } = jest.requireActual('../../test/fixtures/sessions');
     await repositories(db).skills.update(CURL, { loadIncrementKg: 1 });

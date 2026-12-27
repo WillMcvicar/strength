@@ -1,16 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useTemplate, type TemplateCycleWeekView, type TemplatePhaseView } from '@/features/plans';
 import { useCreatePlanFromTemplate } from '@/features/planSetup';
+import { BackHeader } from '@/ui/components/BackHeader';
 import { BottomBar } from '@/ui/components/BottomBar';
 import { Button } from '@/ui/components/Button';
+import { Choices } from '@/ui/components/Choices';
 import { ExerciseCard } from '@/ui/components/ExerciseCard';
 import { PlanRibbon } from '@/ui/components/PlanRibbon';
 import { useColors } from '@/ui/theme';
-import { radius, spacing } from '@/ui/tokens';
+import { radius, spacing, touch } from '@/ui/tokens';
 import { useTypography } from '@/ui/typography';
 
 // Template detail (FR-2.2, DESIGN §7.4): description, ribbon, phases, sessions per week and a
@@ -35,8 +37,8 @@ export default function TemplateScreen() {
       <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: c.bg }]}>
         <Text accessibilityRole="alert" style={[type.body, styles.padded, { color: c.ink }]}>
           {view.status === 'failed'
-            ? "Couldn't load this template. Close the app and open it again."
-            : "This template isn't available."}
+            ? 'Couldn’t load this template. Close the app and open it again.'
+            : 'This template isn’t available.'}
         </Text>
       </SafeAreaView>
     );
@@ -47,20 +49,20 @@ export default function TemplateScreen() {
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={[type.display, { color: c.ink }]}>
-          {t.name}
-        </Text>
+        <BackHeader title={t.name} />
         <Text style={[type.body, { color: c.inkMuted }]}>{t.description}</Text>
         <Text style={[type.label, { color: c.ink }]}>{t.summary}</Text>
-        <PlanRibbon phases={t.ribbon} currentWeek={1} />
+        <PlanRibbon phases={t.ribbon} currentWeek={null} />
 
         <View style={styles.section}>
           <Text accessibilityRole="header" style={[type.label, { color: c.inkMuted }]}>
             Phases
           </Text>
-          {t.phases.map((phase, i) => (
-            <PhaseRow key={`${phase.name}-${i}`} phase={phase} />
-          ))}
+          <View style={[styles.phases, { backgroundColor: c.surface, borderColor: c.line }]}>
+            {t.phases.map((phase, i) => (
+              <PhaseRow key={`${phase.name}-${i}`} phase={phase} first={i === 0} />
+            ))}
+          </View>
         </View>
 
         {shown && (
@@ -69,16 +71,12 @@ export default function TemplateScreen() {
               What a cycle looks like
             </Text>
             {t.cycleWeeks.length > 1 && (
-              <View style={styles.tabs}>
-                {t.cycleWeeks.map((cycleWeek, i) => (
-                  <WeekTab
-                    key={cycleWeek.label}
-                    label={cycleWeek.label}
-                    selected={i === week}
-                    onPress={() => setWeek(i)}
-                  />
-                ))}
-              </View>
+              <Choices
+                label="Cycle week"
+                options={t.cycleWeeks.map((w, i) => ({ value: i, label: w.label }))}
+                value={week}
+                onChange={setWeek}
+              />
             )}
             <CycleWeek week={shown} unit={t.unit} />
           </View>
@@ -91,45 +89,17 @@ export default function TemplateScreen() {
   );
 }
 
-function PhaseRow({ phase }: { phase: TemplatePhaseView }) {
+function PhaseRow({ phase, first }: { phase: TemplatePhaseView; first: boolean }) {
   const c = useColors();
   const type = useTypography();
   return (
-    <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.line }]}>
-      <Text style={[type.body, { color: c.ink }]}>{phase.name}</Text>
-      <Text style={[type.label, { color: c.inkMuted }]}>{phase.length}</Text>
-      <Text style={[type.label, { color: c.inkMuted }]}>{phase.increase}</Text>
+    <View style={[styles.phase, { borderTopColor: c.line, borderTopWidth: first ? 0 : 1 }]}>
+      <Text style={[type.body, styles.grow, { color: c.ink }]}>{phase.name}</Text>
+      <View style={styles.facts}>
+        <Text style={[type.label, { color: c.inkMuted }]}>{phase.length}</Text>
+        <Text style={[type.label, { color: c.inkMuted }]}>{phase.increase}</Text>
+      </View>
     </View>
-  );
-}
-
-function WeekTab({
-  label,
-  selected,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  const c = useColors();
-  const type = useTypography();
-  return (
-    <Pressable
-      accessibilityRole="tab"
-      accessibilityState={{ selected }}
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={[
-        styles.tab,
-        {
-          borderColor: selected ? c.plateBlue : c.line,
-          backgroundColor: selected ? c.plateBlue : c.surface,
-        },
-      ]}
-    >
-      <Text style={[type.label, { color: selected ? c.onPlate : c.ink }]}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -167,13 +137,16 @@ const styles = StyleSheet.create({
   padded: { padding: spacing.screen },
   content: { padding: spacing.screen, gap: spacing.cardGap },
   section: { gap: spacing.sm },
-  card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.card, gap: spacing.sm },
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  tab: {
-    borderWidth: 1,
-    borderRadius: radius.card,
-    paddingHorizontal: spacing.md,
-    minHeight: 48,
-    justifyContent: 'center',
+  phases: { borderWidth: 1, borderRadius: radius.card, paddingHorizontal: spacing.card },
+  phase: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: touch.min,
+    paddingVertical: spacing.cardGap,
   },
+  grow: { flexGrow: 1, flexShrink: 1 },
+  facts: { alignItems: 'flex-end' },
+  card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.card, gap: spacing.sm },
 });

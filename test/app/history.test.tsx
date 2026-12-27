@@ -143,6 +143,7 @@ const squat: SessionExerciseView = {
   tmKg: 112.5,
   increment: 2.5,
   lastTopSet: null,
+  target: null,
   lastTime: null,
   increase: null,
   reduceHint: false,

@@ -6,6 +6,7 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 import { exportRawDatabase } from '@/features/backup';
 import { DatabaseProvider, useOpenDatabase } from '@/features/database';
 import { useDisclaimer } from '@/features/disclaimer';
+import { useOpenAfterOnboarding } from '@/features/launch';
 import { useOnboarding } from '@/features/onboarding';
 import { useReconcile } from '@/features/reconcile';
 import { ActiveWhileFocused } from '@/features/screenActivity';
@@ -47,6 +48,8 @@ function AppStack() {
   useReconcile();
   // FR-12.6: the stored theme is applied before the first screen shows.
   const themed = useStoredTheme();
+  // §7.15 step 5: what the user chose at the end of onboarding.
+  useOpenAfterOnboarding();
   if (!themed || disclaimer.status === 'loading' || onboarding.status === 'loading') return null;
   if (disclaimer.status === 'failed') {
     return <DatabaseFailed message={disclaimer.error?.message ?? 'Unknown error'} />;
@@ -105,7 +108,7 @@ function DatabaseFailed({ message }: { message: string }) {
   return (
     <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.container}>
       <Text accessibilityRole="header" style={[typography.display, { color: c.ink }]}>
-        Your data couldn&apos;t be opened
+        Your data couldn’t be opened
       </Text>
       <Text accessibilityRole="alert" style={[typography.body, { color: c.ink }]}>
         Nothing has been deleted. Close the app and open it again. If this keeps happening, contact

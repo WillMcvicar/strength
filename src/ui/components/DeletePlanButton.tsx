@@ -26,7 +26,7 @@ export function DeletePlanButton({ planId, name }: { planId: string; name: strin
       )}
       <Button
         label="Delete plan"
-        variant="destructive"
+        variant="destructiveGhost"
         disabled={busy}
         onPress={() => setConfirming(true)}
       />

@@ -2,17 +2,20 @@
 // warm-up, choose a load, log the set, then the result to use or edit. The maths and the bounds
 // are in src/core (§3.5); this screen only collects and shows.
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { toDisplay, toKg, type Unit } from '@/core';
-import { useEstimate } from '@/features/estimateOneRm';
+import { useEstimate, type EstimateInput } from '@/features/estimateOneRm';
 
 import { useColors } from '../theme';
-import { radius, spacing, touch } from '../tokens';
+import { spacing } from '../tokens';
 import { useTypography } from '../typography';
-import { BottomBar } from './BottomBar';
-import { Button } from './Button';
+import { ChipGrid } from './ChipGrid';
+import { IconButton } from './IconButton';
 import { NumberField } from './NumberField';
+import { StepBar } from './StepBar';
+import { StepProgress } from './StepProgress';
 
 /** At most 2 dp, so an lb user sees "259.04", not "259.0392…" (FR-3.6). */
 const trim = (value: number) => Number(value.toFixed(2));
@@ -38,14 +41,17 @@ const RPES: readonly Option[] = [
   ...[7, 7.5, 8, 8.5, 9, 9.5, 10].map(plain),
 ];
 
+/** Back from steps 2 to 4. The guidance can say to try another weight, so step 3 leads there. */
+const BACK_LABELS = ['Back', 'Change the weight', 'Back to the set'] as const;
+
 export interface EstimateSheetProps {
   visible: boolean;
   skillName: string;
   unit: Unit;
   increment: number;
   onClose: () => void;
-  /** The confirmed 1RM, in stored kilograms (DESIGN §3.1). */
-  onUse: (oneRmKg: number) => void;
+  /** The confirmed 1RM and the test set, in stored kilograms (DESIGN §3.1). */
+  onUse: (oneRmKg: number, set: EstimateInput) => void;
 }
 
 export function EstimateSheet({
@@ -93,19 +99,29 @@ export function EstimateSheet({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={close} transparent={false}>
-      <View style={[styles.screen, { backgroundColor: c.bg }]}>
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text accessibilityRole="header" style={[type.display, { color: c.ink }]}>
-            Estimate your {skillName.toLowerCase()} 1RM
-          </Text>
-          <Text accessibilityLiveRegion="polite" style={[type.label, { color: c.inkMuted }]}>
-            Step {step + 1} of 4
-          </Text>
+      <SafeAreaView
+        edges={['top']}
+        accessibilityViewIsModal
+        style={[styles.screen, { backgroundColor: c.bg }]}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
+          <View style={styles.header}>
+            <Text accessibilityRole="header" style={[type.display, styles.grow, { color: c.ink }]}>
+              Estimate your {skillName.toLowerCase()} 1RM
+            </Text>
+            <IconButton icon="close" label="Close the estimate" onPress={close} />
+          </View>
+          <StepProgress step={step} total={4} />
 
           {step === 0 && (
             <View style={styles.section}>
               <Text style={[type.body, { color: c.ink }]}>
-                You&apos;ll do one hard set to work out your one-rep max. Stop if anything hurts.
+                You’ll do one hard set to work out your one-rep max. Stop if anything hurts.
               </Text>
               <Text style={[type.body, { color: c.ink }]}>
                 Warm up first: a few light sets, adding weight each time, until the bar feels ready
@@ -151,7 +167,7 @@ export function EstimateSheet({
                 {estimate.oneRmKg === null ? '—' : trim(toDisplay(estimate.oneRmKg, unit))} {unit}
               </Text>
               <Text style={[type.body, { color: c.inkMuted }]}>
-                It&apos;s an estimate, not a test. Use it, or change it here.
+                It’s an estimate, not a test. Use it, or change it here.
               </Text>
               <NumberField
                 label={`Your 1RM in ${unit}`}
@@ -163,32 +179,37 @@ export function EstimateSheet({
           )}
         </ScrollView>
 
-        <BottomBar>
-          {step < 3 ? (
-            <Button
-              label="Next"
-              disabled={
-                (step === 1 && !(Number(load) > 0)) || (step === 2 && estimate.oneRmKg === null)
-              }
-              onPress={() => (step === 2 ? openResult() : setStep(step + 1))}
-            />
-          ) : (
-            <Button
-              label="Use this"
-              disabled={!(Number(confirmed) > 0)}
-              onPress={() => {
-                onUse(toKg(Number(confirmed), unit));
-                close();
-              }}
-            />
-          )}
-          <Button
-            label={step === 3 ? 'Back to the set' : 'Cancel'}
-            variant="ghost"
-            onPress={() => (step === 3 ? setStep(2) : close())}
-          />
-        </BottomBar>
-      </View>
+        <StepBar
+          next={
+            step < 3
+              ? {
+                  label: 'Next',
+                  disabled:
+                    (step === 1 && !(Number(load) > 0)) ||
+                    (step === 2 && estimate.oneRmKg === null),
+                  onPress: () => (step === 2 ? openResult() : setStep(step + 1)),
+                }
+              : {
+                  label: 'Use this',
+                  disabled: !(Number(confirmed) > 0) || reps === null || rpe === null,
+                  onPress: () => {
+                    if (reps === null || rpe === null) return;
+                    onUse(toKg(Number(confirmed), unit), {
+                      loadKg: toKg(Number(load), unit),
+                      reps,
+                      rpe,
+                    });
+                    close();
+                  },
+                }
+          }
+          back={
+            step === 0
+              ? { label: 'Cancel', onPress: close }
+              : { label: BACK_LABELS[step - 1]!, onPress: () => setStep(step - 1) }
+          }
+        />
+      </SafeAreaView>
     </Modal>
   );
 }
@@ -209,31 +230,16 @@ function Choice({
   return (
     <View style={styles.section}>
       <Text style={[type.label, { color: c.ink }]}>{label}</Text>
-      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.row}>
-        {options.map((option) => {
-          const selected = option.value === value;
-          return (
-            <Pressable
-              key={option.value}
-              accessibilityRole="radio"
-              accessibilityState={{ selected, checked: selected }}
-              accessibilityLabel={option.spoken ?? option.label}
-              onPress={() => onChange(option.value)}
-              style={[
-                styles.choice,
-                {
-                  backgroundColor: selected ? c.plateBlue : c.surface,
-                  borderColor: selected ? c.plateBlue : c.line,
-                },
-              ]}
-            >
-              <Text style={[type.label, { color: selected ? c.onPlate : c.ink }]}>
-                {option.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <ChipGrid
+        label={label}
+        chips={options.map((option) => ({
+          key: String(option.value),
+          label: option.label,
+          spoken: option.spoken ?? option.label,
+          checked: option.value === value,
+          onPress: () => onChange(option.value),
+        }))}
+      />
     </View>
   );
 }
@@ -241,15 +247,7 @@ function Choice({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.screen, gap: spacing.cardGap },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  grow: { flex: 1 },
   section: { gap: spacing.sm },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  choice: {
-    borderWidth: 1,
-    borderRadius: radius.button,
-    minHeight: touch.min,
-    minWidth: touch.min,
-    flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });

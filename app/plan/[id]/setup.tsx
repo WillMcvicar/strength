@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { addDays, toDisplay, toKg, type LocalDate, type Unit } from '@/core';
@@ -11,17 +11,19 @@ import {
   useStartPlan,
   type PlanSetupView,
 } from '@/features/planSetup';
-import { BottomBar } from '@/ui/components/BottomBar';
+import { BackHeader } from '@/ui/components/BackHeader';
 import { Button } from '@/ui/components/Button';
 import { ConfirmSheet } from '@/ui/components/ConfirmSheet';
 import { DateStepper } from '@/ui/components/DateStepper';
 import { EstimateSheet } from '@/ui/components/EstimateSheet';
 import { InfoTip } from '@/ui/components/InfoTip';
 import { NumberField } from '@/ui/components/NumberField';
+import { StepBar } from '@/ui/components/StepBar';
+import { StepProgress } from '@/ui/components/StepProgress';
 import { WeekdayPicker } from '@/ui/components/WeekdayPicker';
 import { spokenDay } from '@/ui/format';
 import { useColors } from '@/ui/theme';
-import { radius, spacing } from '@/ui/tokens';
+import { radius, spacing, touch } from '@/ui/tokens';
 import { useTypography } from '@/ui/typography';
 
 const STEPS = ['Start date', 'Training days', 'Your 1RMs'] as const;
@@ -41,8 +43,8 @@ export default function PlanSetupScreen() {
       <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: c.bg }]}>
         <Text accessibilityRole="alert" style={[type.body, styles.padded, { color: c.ink }]}>
           {view.status === 'failed'
-            ? "Couldn't load this plan. Close the app and open it again."
-            : "This plan isn't waiting to be set up."}
+            ? 'Couldn’t load this plan. Close the app and open it again.'
+            : 'This plan isn’t waiting to be set up.'}
         </Text>
       </SafeAreaView>
     );
@@ -77,6 +79,7 @@ function Setup({ setup }: { setup: PlanSetupView }) {
   const [oneRms, setOneRms] = useState<Record<string, string>>(prefilled);
   const [error, setError] = useState<string | null>(null);
 
+  const phaseCount = new Set(setup.slots.map((s) => s.phaseId)).size;
   const endDate = addDays(startDate, setup.totalWeeks * 7 - 1);
   // Two workouts clash only inside one phase's cycle week: a later phase has its own "Week A".
   const clash = useMemo(() => {
@@ -113,7 +116,8 @@ function Setup({ setup }: { setup: PlanSetupView }) {
       ),
     });
     if (reason === null) {
-      router.replace('/');
+      // Back past the template or builder, so swiping back from Today can't return to setup.
+      router.dismissTo('/');
       return;
     }
     setError(
@@ -121,7 +125,7 @@ function Setup({ setup }: { setup: PlanSetupView }) {
         ? `${setup.activePlanName ?? 'Another plan'} is still running.`
         : reason === 'session_in_progress'
           ? 'Finish or discard the workout in progress first.'
-          : "That didn't work. Check the dates and 1RMs and try again.",
+          : 'That didn’t work. Check the dates and 1RMs and try again.',
     );
   };
   const active = setup.activePlanName;
@@ -129,28 +133,39 @@ function Setup({ setup }: { setup: PlanSetupView }) {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: c.bg }]}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={[type.display, { color: c.ink }]}>
-          {setup.planName}
-        </Text>
-        <Text accessibilityLiveRegion="polite" style={[type.label, { color: c.inkMuted }]}>
-          Step {step + 1} of {STEPS.length} · {STEPS[step]}
-        </Text>
-        <Button
-          label="Edit plan"
-          variant="ghost"
-          accessibilityLabel={`Edit ${setup.planName} in the plan builder`}
-          onPress={() => router.push(`/plan/${setup.planId}/builder?from=setup`)}
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
+        <BackHeader
+          title={setup.planName}
+          onBack={step > 0 ? () => setStep(step - 1) : undefined}
+          backLabel={step > 0 ? 'Previous step' : 'Back'}
+          action={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Edit ${setup.planName} in the plan builder`}
+              onPress={() => router.push(`/plan/${setup.planId}/builder?from=setup`)}
+              style={styles.edit}
+            >
+              <Text style={[type.label, { color: c.plateBlue }]}>Edit plan</Text>
+            </Pressable>
+          }
         />
+        <StepProgress step={step} total={STEPS.length} name={STEPS[step]} />
 
         {step === 0 && (
           <View style={styles.section}>
-            <DateStepper
-              label="Start date"
-              value={startDate}
-              onChange={setStartDate}
-              min={setup.today}
-            />
+            <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.line }]}>
+              <DateStepper
+                label="Start date"
+                value={startDate}
+                onChange={setStartDate}
+                min={setup.today}
+              />
+            </View>
             <Text style={[type.body, { color: c.inkMuted }]}>
               Ends {spokenDay(endDate)} · {setup.totalWeeks} weeks
             </Text>
@@ -164,11 +179,19 @@ function Setup({ setup }: { setup: PlanSetupView }) {
 
         {step === 1 && (
           <View style={styles.section}>
-            {setup.slots.map((slot) => (
+            {setup.slots.map((slot, i) => (
               <View key={slot.id} style={styles.field}>
+                {phaseCount > 1 && setup.slots[i - 1]?.phaseId !== slot.phaseId && (
+                  <Text
+                    accessibilityRole="header"
+                    style={[type.title, i > 0 && styles.phase, { color: c.ink }]}
+                  >
+                    {slot.phaseName}
+                  </Text>
+                )}
                 <Text style={[type.body, { color: c.ink }]}>{slot.label}</Text>
                 <WeekdayPicker
-                  label={slot.label}
+                  label={phaseCount > 1 ? `${slot.phaseName}, ${slot.label}` : slot.label}
                   value={pins[slot.id] ?? slot.weekday}
                   weekStart={setup.weekStart}
                   onChange={(weekday) => setPins((p) => ({ ...p, [slot.id]: weekday }))}
@@ -212,18 +235,18 @@ function Setup({ setup }: { setup: PlanSetupView }) {
         )}
       </ScrollView>
 
-      <BottomBar>
-        {step < STEPS.length - 1 ? (
-          <Button label="Next" onPress={() => setStep(step + 1)} />
-        ) : (
-          <Button
-            label={missing ? `Add a 1RM for ${missing.name}` : 'Start plan'}
-            disabled={missing !== undefined || busy}
-            onPress={() => (active === null ? void onStart(false) : setConfirming(true))}
-          />
-        )}
-        {step > 0 && <Button label="Back" variant="ghost" onPress={() => setStep(step - 1)} />}
-      </BottomBar>
+      <StepBar
+        next={
+          step < STEPS.length - 1
+            ? { label: 'Next', onPress: () => setStep(step + 1) }
+            : {
+                label: missing ? `Add a 1RM for ${missing.name}` : 'Start plan',
+                disabled: missing !== undefined || busy,
+                onPress: () => (active === null ? void onStart(false) : setConfirming(true)),
+              }
+        }
+        back={step > 0 ? { label: 'Back', onPress: () => setStep(step - 1) } : undefined}
+      />
       {/* §7.5: the running plan's pending review is offered before it is discarded (D-24). */}
       <ConfirmSheet
         visible={confirming && active !== null}
@@ -297,7 +320,7 @@ function OneRmRow({
   return (
     <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.line }]}>
       <View style={styles.row}>
-        <Text style={[type.body, styles.grow, { color: c.ink }]}>{name}</Text>
+        <Text style={[type.title, styles.grow, { color: c.ink }]}>{name}</Text>
         <InfoTip term="one_rm" />
       </View>
       <NumberField
@@ -316,7 +339,7 @@ function OneRmRow({
         <InfoTip term="tm" />
       </View>
       <Button
-        label="Don't know it? Estimate it for me"
+        label="Don’t know it? Estimate it for me"
         variant="ghost"
         onPress={() => setEstimating(true)}
       />
@@ -326,10 +349,11 @@ function OneRmRow({
         unit={unit}
         increment={increment}
         onClose={() => setEstimating(false)}
-        onUse={(oneRmKg) => {
+        onUse={(oneRmKg, set) => {
           onChange(String(round(toDisplay(oneRmKg, unit))));
-          // FR-3.3a step 5: the confirmed value is written to 1RM history as `setup_estimate`.
-          void record({ planId, skillId, oneRmKg });
+          // FR-3.3a step 5: the confirmed value is written to 1RM history as `setup_estimate`, and
+          // the test set is saved as a session of its own.
+          void record({ planId, skillId, oneRmKg, set });
         }}
       />
     </View>
@@ -350,6 +374,8 @@ const styles = StyleSheet.create({
   content: { padding: spacing.screen, gap: spacing.cardGap },
   section: { gap: spacing.cardGap },
   field: { gap: spacing.sm },
+  phase: { marginTop: spacing.md },
+  edit: { minWidth: touch.min, minHeight: touch.min, justifyContent: 'center' },
   card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.card, gap: spacing.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   notice: { borderWidth: 1, borderRadius: radius.card, padding: spacing.card },

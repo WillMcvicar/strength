@@ -97,7 +97,7 @@ describe('useWeek (FR-8.1, FR-8.2, §7.3)', () => {
     expect(await readyWeek(0, '2026-09-16')).toBeNull();
   });
 
-  it("shows this week's statuses, one plan week, and its phase and cycle week", async () => {
+  it('shows this week’s statuses, one plan week, and its phase and cycle week', async () => {
     await startBlock('2026-09-14');
     const week = await readyWeek(0, '2026-09-16');
 
@@ -157,7 +157,7 @@ describe('useWorkoutDetail (§7.3)', () => {
       .detail;
   };
 
-  it("shows today's workout with its loads and position, and offers Start", async () => {
+  it('shows today’s workout with its loads and position, and offers Start', async () => {
     await startBlock('2026-09-14');
     const [monday] = await repositories(db).plannedWorkouts.listByPlan('plan');
     expect(await detailOf(monday!.id, '2026-09-14')).toMatchObject({

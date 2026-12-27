@@ -4,13 +4,14 @@
 // first key replaces it, so typing 3 over a pre-filled 5 gives 3, not 53 (D-45). Values are in the
 // display unit; the caller converts to kg.
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useReduceMotion } from '../motion';
 import { useColors } from '../theme';
 import { radius, spacing, touch } from '../tokens';
 import { useTypography } from '../typography';
 import { Button } from './Button';
+import { Icon } from './Icon';
+import { Sheet } from './Sheet';
 
 export interface NumberSheetProps {
   visible: boolean;
@@ -54,7 +55,6 @@ function OpenSheet({
 }: NumberSheetProps) {
   const c = useColors();
   const type = useTypography();
-  const reduceMotion = useReduceMotion();
   const [text, setText] = useState(value === null ? '' : String(value));
   // While true, the shown value is a whole value (pre-filled or stepped) that a key replaces.
   const [selected, setSelected] = useState(value !== null);
@@ -77,82 +77,77 @@ function OpenSheet({
   const valid = current === null || Number.isFinite(current);
 
   return (
-    <Modal
-      transparent
-      animationType={reduceMotion ? 'none' : 'slide'}
-      visible
-      onRequestClose={onClose}
-    >
-      <View style={styles.backdrop}>
-        <View
-          accessibilityViewIsModal
-          style={[styles.sheet, { backgroundColor: c.surface, borderColor: c.line }]}
+    <Sheet onClose={onClose}>
+      <Text accessibilityRole="header" style={[type.title, { color: c.ink }]}>
+        {title}
+      </Text>
+      <View style={styles.valueRow}>
+        <StepButton
+          label={`−${step}`}
+          spoken={`Decrease by ${step} ${unitWord}`}
+          onPress={() => nudge(-step)}
+        />
+        <Text
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={`${text === '' ? 'empty' : text} ${suffix}`}
+          accessibilityHint={selected ? 'Typing replaces it' : undefined}
+          style={[type.scoreboard, styles.value, { color: c.ink }]}
         >
-          <Text accessibilityRole="header" style={[type.title, { color: c.ink }]}>
-            {title}
+          <Text style={selected && { backgroundColor: c.plateBlue, color: c.onPlate }}>
+            {text === '' ? '—' : text}
           </Text>
-          <View style={styles.valueRow}>
-            <StepButton
-              label={`−${step}`}
-              spoken={`Decrease by ${step} ${unitWord}`}
-              onPress={() => nudge(-step)}
-            />
-            <Text
-              accessibilityLiveRegion="polite"
-              accessibilityLabel={`${text === '' ? 'empty' : text} ${suffix}`}
-              accessibilityHint={selected ? 'Typing replaces it' : undefined}
-              style={[type.scoreboard, styles.value, { color: c.ink }]}
+          <Text style={[type.title, { color: c.inkMuted }]}> {suffix}</Text>
+        </Text>
+        <StepButton
+          label={`+${step}`}
+          spoken={`Increase by ${step} ${unitWord}`}
+          onPress={() => nudge(step)}
+        />
+      </View>
+      {note !== undefined && <Text style={[type.body, { color: c.inkMuted }]}>{note}</Text>}
+      <View style={styles.keys}>
+        {KEYS.map((key) => {
+          const disabled = key === '.' && integer;
+          return (
+            <Pressable
+              key={key}
+              accessibilityRole="button"
+              accessibilityLabel={key === '⌫' ? 'Delete' : key === '.' ? 'Decimal point' : key}
+              disabled={disabled}
+              onPress={() => press(key)}
+              style={({ pressed }) => [
+                styles.key,
+                {
+                  backgroundColor: pressed ? c.line : c.surfaceSunk,
+                  opacity: disabled ? 0.4 : 1,
+                },
+              ]}
             >
-              <Text style={selected && { backgroundColor: c.plateBlue, color: c.onPlate }}>
-                {text === '' ? '—' : text}
-              </Text>
-              <Text style={[type.title, { color: c.inkMuted }]}> {suffix}</Text>
-            </Text>
-            <StepButton
-              label={`+${step}`}
-              spoken={`Increase by ${step} ${unitWord}`}
-              onPress={() => nudge(step)}
-            />
-          </View>
-          {note !== undefined && <Text style={[type.body, { color: c.inkMuted }]}>{note}</Text>}
-          <View style={styles.keys}>
-            {KEYS.map((key) => {
-              const disabled = key === '.' && integer;
-              return (
-                <Pressable
-                  key={key}
-                  accessibilityRole="button"
-                  accessibilityLabel={key === '⌫' ? 'Delete' : key === '.' ? 'Decimal point' : key}
-                  disabled={disabled}
-                  onPress={() => press(key)}
-                  style={[
-                    styles.key,
-                    { backgroundColor: c.surfaceSunk, opacity: disabled ? 0.4 : 1 },
-                  ]}
-                >
-                  <Text style={[type.title, { color: c.ink }]}>{key}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {allowNegative && (
-            <Button
-              label="Switch between added and assisted"
-              variant="secondary"
-              onPress={() => setText((t) => (t.startsWith('-') ? t.slice(1) : `-${t}`))}
-            />
-          )}
-          <View style={styles.actions}>
-            <View style={styles.action}>
-              <Button label="Cancel" variant="secondary" onPress={onClose} />
-            </View>
-            <View style={styles.action}>
-              <Button label="Save" disabled={!valid} onPress={() => onDone(current)} />
-            </View>
-          </View>
+              {key === '⌫' ? (
+                <Icon name="delete" color={c.ink} />
+              ) : (
+                <Text style={[type.title, styles.digit, { color: c.ink }]}>{key}</Text>
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
+      {allowNegative && (
+        <Button
+          label="Switch between added and assisted"
+          variant="secondary"
+          onPress={() => setText((t) => (t.startsWith('-') ? t.slice(1) : `-${t}`))}
+        />
+      )}
+      <View style={styles.actions}>
+        <View style={styles.action}>
+          <Button label="Cancel" variant="secondary" onPress={onClose} />
+        </View>
+        <View style={styles.action}>
+          <Button label="Save" disabled={!valid} onPress={() => onDone(current)} />
         </View>
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 
@@ -180,14 +175,6 @@ function StepButton({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.4)' },
-  sheet: {
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    borderWidth: 1,
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
   valueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   value: { flex: 1, textAlign: 'center' },
   step: {
@@ -208,6 +195,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  digit: { fontSize: 24, lineHeight: 30 },
   actions: { flexDirection: 'row', gap: spacing.sm },
   action: { flex: 1 },
 });

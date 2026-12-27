@@ -61,7 +61,7 @@ describe('Button (§6.5)', () => {
 });
 
 describe('BottomBar (§6.5)', () => {
-  it("holds a screen's main actions", async () => {
+  it('holds a screen’s main actions', async () => {
     await render(
       <BottomBar>
         <Button label="Start workout" onPress={() => {}} />

@@ -62,6 +62,29 @@ describe('RpePicker (§6.5)', () => {
   });
 });
 
+describe('SetRow at large text sizes (NFR-7, §6.3)', () => {
+  const at = (fontScale: number) =>
+    jest
+      .spyOn(jest.requireActual('react-native'), 'useWindowDimensions')
+      .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale });
+  afterEach(() => jest.restoreAllMocks());
+  const load = () =>
+    flat(screen.getByRole('button', { name: 'Edit set 2 load' }).props.style).flexShrink;
+
+  it('gives each number its full width, so the row wraps instead of splitting "72.5"', async () => {
+    const row = (
+      <SetRow number={2} set={pending()} exercise={barbell} unit="kg" onDone={jest.fn()} />
+    );
+    at(1);
+    const { unmount } = await render(row);
+    expect(load()).toBe(1);
+    await unmount();
+    at(2);
+    await render(row);
+    expect(load()).toBe(0);
+  });
+});
+
 describe('SetRow (§7.6)', () => {
   it('is read as one element, with the actions exposed (§7.17)', async () => {
     const onDone = jest.fn();

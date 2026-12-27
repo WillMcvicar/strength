@@ -169,6 +169,7 @@ const exercise = (
   tmKg: null,
   increment: 2.5,
   lastTopSet: null,
+  target: null,
   lastTime: null,
   increase: null,
   reduceHint: false,

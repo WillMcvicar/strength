@@ -9,10 +9,13 @@ import RootLayout from '../../app/_layout';
 import { exportRawDatabase } from '@/features/backup';
 import { useOpenDatabase } from '@/features/database';
 import { useDisclaimer } from '@/features/disclaimer';
+import { openAfterOnboarding } from '@/features/launch';
 import { useOnboarding } from '@/features/onboarding';
 import { useReconcile } from '@/features/reconcile';
 import { useStoredTheme } from '@/features/theme';
 
+const mockNavigate = jest.fn();
+let mockSegments = ['(tabs)'];
 jest.mock('expo-font', () => ({ useFonts: jest.fn() }));
 jest.mock('expo-router', () => {
   const { Text } = jest.requireActual('react-native');
@@ -26,7 +29,11 @@ jest.mock('expo-router', () => {
   Stack.Protected = function Protected({ guard, children }: { guard: boolean; children: unknown }) {
     return guard ? children : null;
   };
-  return { Stack };
+  return {
+    Stack,
+    router: { navigate: (href: string) => mockNavigate(href) },
+    useSegments: () => mockSegments,
+  };
 });
 jest.mock('@/features/disclaimer', () => ({ useDisclaimer: jest.fn() }));
 jest.mock('@/features/onboarding', () => ({ useOnboarding: jest.fn() }));
@@ -75,7 +82,7 @@ describe('RootLayout', () => {
     database.mockReturnValue({ status: 'failed', error: new Error('Missing migration: 0001_x') });
     await render(<RootLayout />);
 
-    expect(screen.getByRole('header', { name: "Your data couldn't be opened" })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Your data couldn’t be opened' })).toBeTruthy();
     expect(screen.getByRole('alert')).toHaveTextContent(/Nothing has been deleted/);
     expect(screen.getByText('Missing migration: 0001_x')).toBeTruthy();
   });
@@ -162,6 +169,27 @@ describe('RootLayout', () => {
     expect(screen.queryByText('screen:disclaimer')).toBeNull();
   });
 
+  it('§7.15 step 5: opens what onboarding ended on, once, when the tabs are showing', async () => {
+    fonts.mockReturnValue([true, null]);
+    database.mockReturnValue(ready);
+    onboarding.mockReturnValue(onboardingGate('needed'));
+    mockSegments = ['onboarding'];
+    const view = await render(<RootLayout />);
+    openAfterOnboarding('/plans');
+    await view.rerender(<RootLayout />);
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    // The guard has flipped, but the router hasn't moved to the tabs yet.
+    onboarding.mockReturnValue(onboardingGate('done'));
+    await view.rerender(<RootLayout />);
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    mockSegments = ['(tabs)'];
+    await view.rerender(<RootLayout />);
+    await view.rerender(<RootLayout />);
+    expect(mockNavigate.mock.calls).toEqual([['/plans']]);
+  });
+
   it('never shows onboarding again once it is done', async () => {
     fonts.mockReturnValue([true, null]);
     database.mockReturnValue(ready);
@@ -208,7 +236,7 @@ describe('RootLayout', () => {
     disclaimer.mockReturnValue(gate('failed', new Error('disk I/O error')));
     await render(<RootLayout />);
 
-    expect(screen.getByRole('header', { name: "Your data couldn't be opened" })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Your data couldn’t be opened' })).toBeTruthy();
     expect(screen.getByText('disk I/O error')).toBeTruthy();
     expect(screen.queryByText(/^screen:/)).toBeNull();
   });

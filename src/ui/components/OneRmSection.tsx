@@ -9,6 +9,7 @@ import type { PlanOneRmsView, PlanOneRmView } from '@/features/oneRms';
 import { useColors } from '../theme';
 import { radius, spacing, touch } from '../tokens';
 import { useTypography } from '../typography';
+import { Icon } from './Icon';
 import { InfoTip } from './InfoTip';
 
 export interface OneRmSectionProps {
@@ -60,15 +61,17 @@ export function OneRmSection({ oneRms, onEdit }: OneRmSectionProps) {
           </View>
         );
       })}
-      <Text style={[type.caption, { color: c.inkMuted }]}>
-        {oneRms.lock === 'this_cycle' ? '🔒 ' : ''}
-        {oneRms.note}
-      </Text>
+      <View style={styles.note}>
+        {oneRms.lock === 'this_cycle' && <Icon name="lock" color={c.inkMuted} size={16} />}
+        <Text style={[type.caption, styles.noteText, { color: c.inkMuted }]}>{oneRms.note}</Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  note: { flexDirection: 'row', gap: spacing.sm },
+  noteText: { flex: 1 },
   card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.card, gap: spacing.sm },
   heading: { flexDirection: 'row', alignItems: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: spacing.sm },

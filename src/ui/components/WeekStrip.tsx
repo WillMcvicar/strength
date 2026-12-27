@@ -13,11 +13,13 @@ export type DayStatus = ChipStatus | 'rest';
 
 export interface WeekStripProps {
   days: readonly { date: LocalDate; status: DayStatus }[];
+  /** The plan's first day: days before it aren't rest days. */
+  startsOn?: LocalDate | null;
 }
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-export function WeekStrip({ days }: WeekStripProps) {
+export function WeekStrip({ days, startsOn = null }: WeekStripProps) {
   const c = useColors();
   const type = useTypography();
   return (
@@ -29,7 +31,9 @@ export function WeekStrip({ days }: WeekStripProps) {
           ? status === 'completed'
             ? 'done'
             : look.label.toLowerCase()
-          : 'rest day';
+          : startsOn !== null && date < startsOn
+            ? 'before your plan starts'
+            : 'rest day';
         const tone = { color: look ? c[look.color] : c.inkMuted };
         return (
           <View

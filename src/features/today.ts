@@ -68,6 +68,8 @@ export interface TodayPlanView {
   currentWeek: number;
   progress: Pick<PlanProgress, 'currentWeek' | 'totalWeeks' | 'pctSessions' | 'adherence'>;
   week: { date: LocalDate; status: StripStatus }[];
+  /** The plan's first day while it's still ahead, else null. */
+  startsOn: LocalDate | null;
   /** The first deload week, until its one-time tip is dismissed (FR-6.2). */
   deloadTip: boolean;
 }
@@ -91,6 +93,8 @@ export type TodayView =
   | { status: 'failed'; error: Error }
   | {
       status: 'ready';
+      /** The day it was read for. */
+      today: LocalDate;
       unit: Unit;
       card: TodayCardView;
       plan: TodayPlanView | null;
@@ -99,6 +103,8 @@ export type TodayView =
       missed: MissedWorkoutView[];
       /** The plan's last day has passed with missed workouts (FR-4.14, §7.2). */
       ended: boolean;
+      /** Workouts without a plan finished today (FR-9.13), so logging one leaves a trace here. */
+      unplanned: { sessionId: string; name: string; durationMin: number }[];
     };
 
 export const DELOAD_TIP = 'tip_first_deload';
@@ -124,14 +130,21 @@ async function readToday(
   const inProgress = session
     ? { sessionId: session.id, name: session.name, startedAt: session.startedAt }
     : null;
+  const unplanned = (await r.sessions.unplannedOn(today)).map((s) => ({
+    sessionId: s.id,
+    name: s.name,
+    durationMin: s.endedAt ? durationMin(s.startedAt, s.endedAt) : 0,
+  }));
   if (!plan) {
     return {
+      today,
       unit: settings.unit,
       card: { kind: 'no_plan' },
       plan: null,
       inProgress,
       missed: [],
       ended: false,
+      unplanned,
     };
   }
 
@@ -161,6 +174,7 @@ async function readToday(
     currentWeek: planProgress.currentWeek,
     progress: planProgress,
     week: weekDays(workouts, today, settings.weekStart, plan, inProgressWorkoutId),
+    startsOn: plan.startDate !== null && today < plan.startDate ? plan.startDate : null,
     deloadTip:
       position.phase.type === 'deload' &&
       settings.tipsEnabled &&
@@ -195,7 +209,16 @@ async function readToday(
     };
   }
 
-  return { unit: settings.unit, card: cardView, plan: planView, inProgress, missed, ended };
+  return {
+    today,
+    unit: settings.unit,
+    card: cardView,
+    plan: planView,
+    inProgress,
+    missed,
+    ended,
+    unplanned,
+  };
 }
 
 async function completedSession(

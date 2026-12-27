@@ -69,6 +69,11 @@ export interface ReviewView {
   status: CycleReview['status'];
   /** "Well done — Cycle 2 complete!", "Well done — Strength cycle 2 complete!", "Program complete!". */
   title: string;
+  /**
+   * Under half the cycle's sessions were done (FR-3.8, D-51). It changes the words only: missed
+   * sessions never change a suggestion.
+   */
+  mostlyMissed: boolean;
   /** "7 of 8 sessions · 1 PR". */
   summary: string;
   /** FR-6.2: the first review explains how increases work, once. */
@@ -138,6 +143,8 @@ export async function readReview(db: Db, reviewId: string): Promise<ReviewView |
   );
   const prs = await windowPrs(r, sessionIdsOf(reviewWindow(review, workouts)));
   const counted = `${review.sessionsCompleted} of ${review.sessionsPlanned} sessions`;
+  const mostlyMissed =
+    review.kind === 'cycle' && review.sessionsCompleted * 2 < review.sessionsPlanned;
   const seen = new Set(settings.seenTips);
 
   return {
@@ -148,7 +155,10 @@ export async function readReview(db: Db, reviewId: string): Promise<ReviewView |
     title:
       review.kind === 'final'
         ? 'Program complete!'
-        : `Well done — ${cycleName(review, phases)} complete!`,
+        : mostlyMissed
+          ? `${cycleName(review, phases)} finished`
+          : `Well done — ${cycleName(review, phases)} complete!`,
+    mostlyMissed,
     summary: prs.length === 0 ? counted : `${counted} · ${prs.length} ${plural(prs.length, 'PR')}`,
     showTip: review.status === 'pending' && settings.tipsEnabled && !seen.has(FIRST_REVIEW_TIP),
     isOldest: reviewOrder(all, workouts)[0]?.id === review.id,

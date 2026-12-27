@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useBackupReminder, useExport } from '@/features/backup';
+import { useCreatePlan } from '@/features/builderActions';
 import { takeLaunchReopen } from '@/features/launch';
 import { usePendingReview } from '@/features/reviews';
 import { useSamplePlan } from '@/features/samplePlan';
@@ -20,6 +21,7 @@ import { Banner } from '@/ui/components/Banner';
 import { BottomBar } from '@/ui/components/BottomBar';
 import { Button } from '@/ui/components/Button';
 import { EmptyState } from '@/ui/components/EmptyState';
+import { LinkRow } from '@/ui/components/LinkRow';
 import { MenuSheet } from '@/ui/components/MenuSheet';
 import { MissedCard } from '@/ui/components/MissedCard';
 import { PlanRibbon } from '@/ui/components/PlanRibbon';
@@ -28,7 +30,7 @@ import { ScheduleSheets, type ScheduleRequest } from '@/ui/components/ScheduleSh
 import { TipCard } from '@/ui/components/TipCard';
 import { MainCard } from '@/ui/components/TodayCard';
 import { WeekStrip } from '@/ui/components/WeekStrip';
-import { formatTime } from '@/ui/format';
+import { formatDay, formatTime, spokenDay } from '@/ui/format';
 import { useColors } from '@/ui/theme';
 import { radius, spacing } from '@/ui/tokens';
 import { useTypography } from '@/ui/typography';
@@ -83,27 +85,32 @@ export default function TodayScreen() {
     return (
       <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: c.bg }]}>
         <Text accessibilityRole="alert" style={[type.body, styles.padded, { color: c.ink }]}>
-          Couldn&apos;t load today&apos;s workout. Close the app and open it again.
+          Couldn’t load today’s workout. Close the app and open it again.
         </Text>
       </SafeAreaView>
     );
   }
 
-  const { card, plan, unit, inProgress, missed, ended } = view;
+  const { card, plan, unit, inProgress, missed, ended, unplanned, today } = view;
   // §7.2: an in-progress session comes first. A planned one shows its workout card; an ad-hoc one
   // has only its own card.
   const adHocInProgress = inProgress !== null && card.kind !== 'in_progress';
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={[type.display, { color: c.ink }]}>
-          Today
-        </Text>
+        <View style={styles.titleRow}>
+          <Text accessibilityRole="header" style={[type.display, { color: c.ink }]}>
+            Today
+          </Text>
+          <Text accessibilityLabel={spokenDay(today)} style={[type.label, { color: c.inkMuted }]}>
+            {formatDay(today)}
+          </Text>
+        </View>
         {plan && <PlanSummary plan={plan} />}
         {pending.status === 'ready' && pending.review && (
           <Banner
             tone="attention"
-            icon="⚑"
+            icon="flag"
             message={pending.review.message}
             action={{
               label: 'Review',
@@ -114,7 +121,7 @@ export default function TodayScreen() {
         {backup.due && (
           <Banner
             tone="info"
-            icon="⚑"
+            icon="flag"
             message="Back up your data"
             action={{ label: 'Export', onPress: () => void exportFromBanner() }}
             dismiss={{ label: 'Dismiss backup reminder', onPress: () => void backup.dismiss() }}
@@ -150,11 +157,28 @@ export default function TodayScreen() {
                 }
               />
             ) : (
-              <MainCard card={card} unit={unit} onMenu={() => setMenuOpen(true)} />
+              <MainCard
+                card={card}
+                unit={unit}
+                startsOn={plan?.startsOn}
+                onMenu={() => setMenuOpen(true)}
+              />
             )}
-            {plan && <WeekStrip days={plan.week} />}
+            {plan && (
+              <View style={[styles.strip, { borderColor: c.line }]}>
+                <WeekStrip days={plan.week} startsOn={plan.startsOn} />
+              </View>
+            )}
           </View>
         )}
+        {unplanned.map((s) => (
+          <LinkRow
+            key={s.sessionId}
+            label={`${s.name} done`}
+            value={`${s.durationMin} min`}
+            onPress={() => router.push(`/history/${s.sessionId}`)}
+          />
+        ))}
         {!inProgress && (
           <Button
             label="Log a workout without a plan"
@@ -259,23 +283,39 @@ function PlanSummary({ plan }: { plan: TodayPlanView }) {
         onPress={() => router.push(`/plan/${plan.planId}`)}
       />
       <Text style={[type.label, { color: c.ink }]}>{plan.header}</Text>
-      <ProgressMeter progress={plan.progress} />
+      <ProgressMeter progress={plan.progress} showWeek={false} />
     </View>
   );
 }
 
 function NoPlan() {
+  const c = useColors();
+  const type = useTypography();
   const sample = useSamplePlan();
+  const { create, busy } = useCreatePlan();
+  const [failed, setFailed] = useState(false);
+  // FR-2.4: straight into the builder, as onboarding and the Plans tab do.
+  const build = async () => {
+    if (busy) return;
+    const id = await create();
+    setFailed(id === null);
+    if (id !== null) router.push(`/plan/${id}/builder`);
+  };
   return (
     <View>
       <EmptyState
+        icon="dumbbell"
         message="No plan yet. Pick a ready-made plan or build your own."
         actions={[
-          // Slice 5 builds the Plans tab and Slice 12 the builder; both start from Plans.
           { label: 'Browse templates', onPress: () => router.push('/plans') },
-          { label: 'Build a plan', onPress: () => router.push('/plans') },
+          { label: 'Build a plan', onPress: () => void build() },
         ]}
       />
+      {failed && (
+        <Text accessibilityRole="alert" style={[type.body, { color: c.plateRedText }]}>
+          Couldn’t start a new plan. Try again.
+        </Text>
+      )}
       {__DEV__ && (
         <Button
           label="Load sample plan (dev)"
@@ -292,6 +332,14 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   padded: { padding: spacing.screen },
   content: { padding: spacing.screen, gap: spacing.cardGap },
+  titleRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  strip: { borderTopWidth: 1, paddingTop: spacing.cardGap },
   summary: { gap: spacing.sm },
   card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.card, gap: spacing.md },
   cardBody: { gap: spacing.sm },

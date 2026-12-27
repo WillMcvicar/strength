@@ -84,6 +84,10 @@ describe('addSet (FR-9.4, FR-9.14)', () => {
       [4, false, b],
       [5, false, c],
     ]);
+    // AC-74: halfway from the 60 kg warm-up to the 90 kg working sets.
+    const sets = await repos.sessions.setsOf(squat.exercise.id);
+    expect(sets[0]).toMatchObject({ isWarmup: true, loadKg: 60 });
+    expect(sets[1]).toMatchObject({ reps: 5, loadKg: 75, prescribedLoadKg: null });
   });
 });
 

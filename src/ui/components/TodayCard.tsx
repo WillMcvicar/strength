@@ -2,16 +2,18 @@
 // with its exercises and loads and a ⋯ menu, a workout in progress, or a finished one with its
 // figures and PR chips.
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import type { LocalDate } from '@/core';
 import type { TodayCardView } from '@/features/today';
 
 import { formatDay, formatSetCount, formatVolume, spokenDay } from '../format';
 import { useColors } from '../theme';
-import { spacing, touch } from '../tokens';
+import { spacing } from '../tokens';
 import { useTypography } from '../typography';
 import { Button } from './Button';
 import { ExerciseCard } from './ExerciseCard';
+import { IconButton } from './IconButton';
 import { PrList } from './PrList';
 import { StatusChip } from './StatusChip';
 
@@ -19,10 +21,13 @@ import { StatusChip } from './StatusChip';
 export function MainCard({
   card,
   unit,
+  startsOn = null,
   onMenu,
 }: {
   card: Exclude<TodayCardView, { kind: 'no_plan' }>;
   unit: 'kg' | 'lb';
+  /** Set until the plan's first day, when a day off isn't yet a rest day. */
+  startsOn?: LocalDate | null;
   onMenu: () => void;
 }) {
   const c = useColors();
@@ -32,14 +37,14 @@ export function MainCard({
     return (
       <View style={styles.cardBody}>
         <Text accessibilityRole="header" style={[type.title, { color: c.ink }]}>
-          Rest day
+          {startsOn ? `Your plan starts ${formatDay(startsOn)}` : 'Rest day'}
         </Text>
         {card.next ? (
           <Text
-            accessibilityLabel={`Next: ${card.next.name}, ${spokenDay(card.next.date)}`}
+            accessibilityLabel={`${startsOn ? 'First' : 'Next'}: ${card.next.name}, ${spokenDay(card.next.date)}`}
             style={[type.body, { color: c.inkMuted }]}
           >
-            Next: {card.next.name}, {formatDay(card.next.date)}
+            {startsOn ? 'First' : 'Next'}: {card.next.name}, {formatDay(card.next.date)}
           </Text>
         ) : (
           <Text style={[type.body, { color: c.inkMuted }]}>No more workouts in this plan.</Text>
@@ -66,14 +71,7 @@ export function MainCard({
         )}
         {card.kind === 'in_progress' && <StatusChip status="in_progress" />}
         {card.kind === 'workout' && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`More for ${card.name}`}
-            onPress={onMenu}
-            style={styles.more}
-          >
-            <Text style={[type.title, { color: c.ink }]}>⋯</Text>
-          </Pressable>
+          <IconButton icon="more" label={`More for ${card.name}`} onPress={onMenu} inset />
         )}
       </View>
       {card.rows.map((row) => (
@@ -131,13 +129,7 @@ function CompletedCard({
 }
 
 const styles = StyleSheet.create({
-  cardBody: { gap: spacing.sm },
+  cardBody: { gap: spacing.cardGap },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   title: { flexGrow: 1, flexShrink: 1 },
-  more: {
-    minWidth: touch.min,
-    minHeight: touch.min,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });

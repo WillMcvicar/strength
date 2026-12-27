@@ -11,6 +11,7 @@ import {
 } from '@/features/builder';
 import { useBuilderActions, type BlueprintEdit } from '@/features/builderActions';
 import type { Outcome } from '@/features/schedule';
+import { Icon } from '@/ui/components/Icon';
 import { BackHeader } from '@/ui/components/BackHeader';
 import { BottomBar } from '@/ui/components/BottomBar';
 import { AddDeloadSheet, DeloadSheet, PhaseSheet, RuleSheet } from '@/ui/components/BuilderSheets';
@@ -126,24 +127,20 @@ function Builder({ builder: b }: { builder: BuilderView }) {
             spoken={`Plan name: ${b.name}. Rename`}
             onPress={() => setSheet({ kind: 'name' })}
           />
-          <View style={styles.row}>
-            <View style={styles.grow}>
-              <Stepper
-                label="Training max, % of 1RM"
-                value={`${trim(b.tmPercent * 100)}%`}
-                disabled={!b.rulesOpen}
-                canDecrease={b.tmPercent > 0.5}
-                canIncrease={b.tmPercent < 1}
-                onDecrease={() =>
-                  run({ kind: 'plan', tmPercent: Math.round((b.tmPercent - 0.025) * 1000) / 1000 })
-                }
-                onIncrease={() =>
-                  run({ kind: 'plan', tmPercent: Math.round((b.tmPercent + 0.025) * 1000) / 1000 })
-                }
-              />
-            </View>
-            <InfoTip term="tm_percent" />
-          </View>
+          <Stepper
+            info={<InfoTip term="tm_percent" />}
+            label="Training max, % of 1RM"
+            value={`${trim(b.tmPercent * 100)}%`}
+            disabled={!b.rulesOpen}
+            canDecrease={b.tmPercent > 0.5}
+            canIncrease={b.tmPercent < 1}
+            onDecrease={() =>
+              run({ kind: 'plan', tmPercent: Math.round((b.tmPercent - 0.025) * 1000) / 1000 })
+            }
+            onIncrease={() =>
+              run({ kind: 'plan', tmPercent: Math.round((b.tmPercent + 0.025) * 1000) / 1000 })
+            }
+          />
           {!b.rulesOpen && (
             <Text style={[type.caption, { color: c.inkMuted }]}>
               TM % and increase rules are fixed once you’ve logged a workout in this plan.
@@ -195,7 +192,8 @@ function Builder({ builder: b }: { builder: BuilderView }) {
                     <Text style={[type.body, { color: c.ink }]}>{w.name}</Text>
                     <Text style={[type.caption, { color: c.inkMuted }]}>{w.usedOn}</Text>
                   </View>
-                  <Text style={[type.label, { color: c.inkMuted }]}>{w.exercises} ›</Text>
+                  <Text style={[type.label, { color: c.inkMuted }]}>{w.exercises}</Text>
+                  <Icon name="forward" color={c.inkMuted} size={20} />
                 </Pressable>
               ))}
               <Button
@@ -380,7 +378,7 @@ function Row({
     >
       <Text style={[type.label, { color: c.inkMuted }]}>{label}</Text>
       <Text style={[type.body, styles.grow, { color: c.ink }]}>{value}</Text>
-      {onPress && <Text style={[type.body, { color: c.inkMuted }]}>›</Text>}
+      {onPress && <Icon name="forward" color={c.inkMuted} size={20} />}
     </Pressable>
   );
 }
@@ -406,7 +404,10 @@ function PhaseRows({
       />
       {phase.parts.map((part) =>
         part.kind === 'training' ? (
-          <Text key={part.weeks} style={[type.caption, styles.part, { color: c.inkMuted }]}>
+          <Text
+            key={part.weeks}
+            style={[type.caption, styles.part, styles.weeks, { color: c.inkMuted }]}
+          >
             {part.weeks} · {part.cycles}
           </Text>
         ) : (
@@ -420,7 +421,7 @@ function PhaseRows({
             <Text style={[type.label, styles.grow, { color: c.plateGreen }]}>
               Deload · {part.weeks}
             </Text>
-            <Text style={[type.body, { color: c.inkMuted }]}>›</Text>
+            <Icon name="forward" color={c.inkMuted} size={20} />
           </Pressable>
         ),
       )}
@@ -485,10 +486,12 @@ const styles = StyleSheet.create({
   item: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignContent: 'center',
     alignItems: 'center',
     gap: spacing.sm,
     minHeight: touch.min,
   },
   part: { marginLeft: spacing.md },
+  weeks: { paddingVertical: spacing.sm },
   grow: { flexGrow: 1, flexShrink: 1 },
 });

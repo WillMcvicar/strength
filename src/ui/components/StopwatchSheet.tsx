@@ -2,17 +2,16 @@
 // stopwatch that fills the value. "Enter it instead" falls back to the keypad for a time done
 // away from the phone.
 import { useState } from 'react';
-import { Modal, Text, View } from 'react-native';
+import { Text } from 'react-native';
 
 import { secondsBetween, useNow } from '@/features/device';
 
 import { formatClock, spokenClock } from '../format';
-import { useReduceMotion } from '../motion';
 import { useColors } from '../theme';
 import { useTypography } from '../typography';
 import { Button } from './Button';
-import { sheetStyles as styles } from './MenuSheet';
 import { NumberSheet } from './NumberSheet';
+import { Sheet } from './Sheet';
 
 export interface StopwatchSheetProps {
   visible: boolean;
@@ -30,7 +29,6 @@ export function StopwatchSheet(props: StopwatchSheetProps) {
 function OpenStopwatch({ title, value, onDone, onClose }: StopwatchSheetProps) {
   const c = useColors();
   const type = useTypography();
-  const reduceMotion = useReduceMotion();
   const now = useNow(250);
   const [startedAt, setStartedAt] = useState<string | null>(null);
   const [stopped, setStopped] = useState<number | null>(null);
@@ -53,37 +51,25 @@ function OpenStopwatch({ title, value, onDone, onClose }: StopwatchSheetProps) {
 
   const elapsed = stopped ?? (startedAt ? Math.max(0, secondsBetween(startedAt, now)) : 0);
   return (
-    <Modal
-      transparent
-      animationType={reduceMotion ? 'none' : 'slide'}
-      visible
-      onRequestClose={onClose}
-    >
-      <View style={styles.backdrop}>
-        <View
-          accessibilityViewIsModal
-          style={[styles.sheet, { backgroundColor: c.surface, borderColor: c.line }]}
-        >
-          <Text accessibilityRole="header" style={[type.title, { color: c.ink }]}>
-            {title}
-          </Text>
-          <Text
-            accessibilityLabel={spokenClock(elapsed)}
-            style={[type.scoreboard, { color: c.ink, textAlign: 'center' }]}
-          >
-            {formatClock(elapsed)}
-          </Text>
-          {startedAt === null ? (
-            <Button label="Start stopwatch" onPress={() => setStartedAt(now)} />
-          ) : stopped === null ? (
-            <Button label="Stop" onPress={() => setStopped(elapsed)} />
-          ) : (
-            <Button label={`Save ${formatClock(stopped)}`} onPress={() => onDone(stopped)} />
-          )}
-          <Button label="Enter it instead" variant="secondary" onPress={() => setTyping(true)} />
-          <Button label="Cancel" variant="ghost" onPress={onClose} />
-        </View>
-      </View>
-    </Modal>
+    <Sheet onClose={onClose}>
+      <Text accessibilityRole="header" style={[type.title, { color: c.ink }]}>
+        {title}
+      </Text>
+      <Text
+        accessibilityLabel={spokenClock(elapsed)}
+        style={[type.scoreboard, { color: c.ink, textAlign: 'center' }]}
+      >
+        {formatClock(elapsed)}
+      </Text>
+      {startedAt === null ? (
+        <Button label="Start stopwatch" onPress={() => setStartedAt(now)} />
+      ) : stopped === null ? (
+        <Button label="Stop" onPress={() => setStopped(elapsed)} />
+      ) : (
+        <Button label={`Save ${formatClock(stopped)}`} onPress={() => onDone(stopped)} />
+      )}
+      <Button label="Enter it instead" variant="secondary" onPress={() => setTyping(true)} />
+      <Button label="Cancel" variant="ghost" onPress={onClose} />
+    </Sheet>
   );
 }

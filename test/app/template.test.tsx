@@ -147,7 +147,7 @@ describe('FR-2.2 template detail', () => {
   it('explains an unknown template and a failed read', async () => {
     show({ status: 'ready', template: null });
     const { rerender } = await render(<TemplateScreen />);
-    expect(screen.getByRole('alert')).toHaveTextContent(/isn't available/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/isn’t available/);
 
     show({ status: 'failed', error: new Error('nope') });
     await rerender(<TemplateScreen />);

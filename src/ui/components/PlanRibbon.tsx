@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { PhaseType } from '@/core';
 
 import { useColors } from '../theme';
-import { touch, type ColorTokens } from '../tokens';
+import { spacing, touch, type ColorTokens } from '../tokens';
 
 export interface RibbonPhase {
   name: string;
@@ -119,7 +119,8 @@ export function PlanRibbon({ phases, currentWeek, onPress }: PlanRibbonProps) {
 
 const styles = StyleSheet.create({
   container: { justifyContent: 'center' },
-  pressable: { minHeight: touch.min },
+  // The target is taller than the strip; the overhang isn't extra space on the screen.
+  pressable: { minHeight: touch.min, marginVertical: -spacing.sm },
   strip: { flexDirection: 'row', height: 14, gap: 2 },
   segment: { flexBasis: 0, borderRadius: 2, overflow: 'hidden' },
   tick: { position: 'absolute', top: 0, bottom: 0, width: 1 },

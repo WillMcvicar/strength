@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useReviewAfterSession } from '@/features/reviews';
 import { useSession, useSessionActions } from '@/features/session';
+import { Figures } from '@/ui/components/Figures';
 import { BottomBar } from '@/ui/components/BottomBar';
 import { Button } from '@/ui/components/Button';
 import { EffortPicker } from '@/ui/components/EffortPicker';
@@ -76,14 +77,7 @@ export default function SessionSummaryScreen() {
             {ended === 'set' ? 'your last set' : 'when it started'}
           </Text>
         )}
-        <View
-          accessible
-          accessibilityLabel={`${sets}, ${volume.spoken} lifted`}
-          style={[styles.figures, { backgroundColor: c.surface, borderColor: c.line }]}
-        >
-          <Text style={[type.scoreboard, { color: c.ink }]}>{sets}</Text>
-          <Text style={[type.scoreboard, { color: c.ink }]}>{volume.shown}</Text>
-        </View>
+        <Figures values={[sets, volume.shown]} spoken={`${sets}, ${volume.spoken} lifted`} />
         <PrList prs={session.prs} unit={session.unit} />
         <EffortPicker value={session.rpe} onPick={(rpe) => void actions.details({ rpe })} />
         <Text style={[type.label, { color: c.inkMuted }]}>Note</Text>
@@ -111,20 +105,11 @@ export default function SessionSummaryScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.screen, gap: spacing.cardGap },
-  figures: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-around',
-    gap: spacing.md,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    padding: spacing.card,
-  },
   input: {
     minHeight: touch.min * 2,
     borderWidth: 1,
     borderRadius: radius.button,
-    padding: spacing.sm,
+    padding: spacing.md,
     textAlignVertical: 'top',
   },
 });

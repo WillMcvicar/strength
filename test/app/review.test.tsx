@@ -15,13 +15,14 @@ import {
   type ReviewView,
 } from '@/features/reviews';
 
-const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn() };
+const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn() };
 let mockParams: Record<string, string> = { id: 'r2' };
 jest.mock('expo-router', () => ({
   router: {
     back: () => mockRouter.back(),
     push: (href: string) => mockRouter.push(href),
     replace: (href: string) => mockRouter.replace(href),
+    dismissTo: (href: string) => mockRouter.dismissTo(href),
     canGoBack: () => true,
   },
   useLocalSearchParams: () => mockParams,
@@ -56,6 +57,7 @@ const REVIEW: ReviewView = {
   status: 'pending',
   title: 'Well done — Cycle 2 complete!',
   summary: '6 of 6 sessions',
+  mostlyMissed: false,
   showTip: false,
   isOldest: true,
   unit: 'kg',
@@ -224,6 +226,13 @@ describe('the review screen (§7.8)', () => {
     expect(screen.getByRole('button', { name: 'Confirm 1RMs' })).toBeTruthy();
   });
 
+  it('AC-73: says the suggestions don’t allow for a mostly missed cycle', async () => {
+    show({ mostlyMissed: true, title: 'Cycle 2 finished', summary: '2 of 6 sessions' });
+    await render(<ReviewScreen />);
+    expect(screen.getByText(/fewer than half of this cycle’s sessions/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Keep all current' })).toBeTruthy();
+  });
+
   it('shows the first-review tip until "Got it" (FR-6.2)', async () => {
     show({ showTip: true });
     await render(<ReviewScreen />);
@@ -282,9 +291,9 @@ describe('AC-24 Program Summary', () => {
     expect(screen.getByText('No new PRs in this plan.')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Start a new plan' }));
-    expect(mockRouter.replace).toHaveBeenCalledWith('/plans');
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/plans');
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
-    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
   });
 
   it('AC-68: titles a plan ended early "Plan ended", and explains one still running', async () => {

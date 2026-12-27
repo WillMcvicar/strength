@@ -137,7 +137,7 @@ describe('useLiveQuery (D-32)', () => {
     await waitFor(() => expect(result.current).toEqual({ status: 'ready', data: 'plan b' }));
   });
 
-  it("shows loading, not the old query's data, while new dependencies are read", async () => {
+  it('shows loading, not the old query’s data, while new dependencies are read', async () => {
     const { wrapper } = setup();
     let release: (v: string) => void = () => {};
     const read = jest

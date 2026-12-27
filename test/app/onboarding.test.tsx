@@ -4,8 +4,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import OnboardingScreen from '../../app/onboarding';
 import { useOnboarding } from '@/features/onboarding';
 
-const mockReplace = jest.fn();
-jest.mock('expo-router', () => ({ router: { replace: (href: string) => mockReplace(href) } }));
+const mockOpen = jest.fn();
+jest.mock('@/features/launch', () => ({
+  openAfterOnboarding: (href: string | null) => mockOpen(href),
+}));
 jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
   return { SafeAreaView: View };
@@ -16,8 +18,6 @@ jest.mock('@/features/builderActions', () => ({
   useCreatePlan: () => ({ create: mockCreate, busy: false }),
 }));
 
-// The real hook reads through useLiveQuery, so the status only flips once the write has
-// committed. The screen waits for that before navigating, so the mock has to model it.
 let status: 'needed' | 'done';
 const complete = jest.fn(async () => {
   status = 'done';
@@ -25,7 +25,7 @@ const complete = jest.fn(async () => {
 });
 
 beforeEach(() => {
-  mockReplace.mockClear();
+  mockOpen.mockClear();
   complete.mockClear();
   complete.mockImplementation(async () => {
     status = 'done';
@@ -56,14 +56,15 @@ describe('FR-12.1 step 3, units', () => {
     });
   });
 
-  it('does not navigate until the launch-rule-3 guard has flipped', async () => {
-    complete.mockImplementation(async () => true); // resolves, but the status stays 'needed'
+  it('sets the destination before finishing, as finishing can close this screen', async () => {
+    complete.mockImplementation(async () => {
+      expect(mockOpen).toHaveBeenCalledWith('/');
+      return true;
+    });
     await render(<OnboardingScreen />);
     await goTo(3);
     await fireEvent.press(screen.getByText('Skip for now'));
-
     expect(complete).toHaveBeenCalled();
-    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('saves the unit the user chose when onboarding finishes', async () => {
@@ -100,14 +101,14 @@ describe('DESIGN §7.15 step 5, get started', () => {
     await fireEvent.press(screen.getByText('Pick a plan'));
 
     expect(complete).toHaveBeenCalledWith('kg');
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/plans'));
+    await waitFor(() => expect(mockOpen).toHaveBeenCalledWith('/plans'));
   });
 
   it('FR-7.8 "Skip for now" goes to Today, where the empty state offers a plan', async () => {
     await render(<OnboardingScreen />);
     await goTo(3);
     await fireEvent.press(screen.getByText('Skip for now'));
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockOpen).toHaveBeenCalledWith('/'));
   });
 
   it('FR-2.4 "Build a plan" finishes onboarding and opens a new draft in the builder', async () => {
@@ -117,7 +118,7 @@ describe('DESIGN §7.15 step 5, get started', () => {
 
     expect(complete).toHaveBeenCalledWith('kg');
     expect(mockCreate).toHaveBeenCalled();
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/plan/new-plan/builder'));
+    await waitFor(() => expect(mockOpen).toHaveBeenCalledWith('/plan/new-plan/builder'));
   });
 
   it('FR-2.4 makes the draft before finishing, and stays put when it can’t be saved', async () => {
@@ -128,7 +129,7 @@ describe('DESIGN §7.15 step 5, get started', () => {
 
     expect(await screen.findByText(/That didn.t save/)).toBeOnTheScreen();
     expect(complete).not.toHaveBeenCalled();
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockOpen).not.toHaveBeenCalled();
   });
 
   it('stays put and says so when the save fails', async () => {
@@ -137,7 +138,7 @@ describe('DESIGN §7.15 step 5, get started', () => {
     await goTo(3);
     await fireEvent.press(screen.getByText('Skip for now'));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/didn't save/);
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/didn’t save/);
+    expect(mockOpen).toHaveBeenLastCalledWith(null);
   });
 });

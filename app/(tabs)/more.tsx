@@ -22,9 +22,9 @@ export default function MoreScreen() {
         <Text accessibilityRole="header" style={[type.display, { color: c.ink }]}>
           More
         </Text>
-        <LinkRow label="History" onPress={() => router.push('/history')} />
-        <LinkRow label="Skill Library" onPress={() => router.push('/library')} />
-        <LinkRow label="Settings" onPress={() => router.push('/settings')} />
+        <LinkRow label="History" icon="history" onPress={() => router.push('/history')} />
+        <LinkRow label="Skill Library" icon="library" onPress={() => router.push('/library')} />
+        <LinkRow label="Settings" icon="settings" onPress={() => router.push('/settings')} />
         {__DEV__ && (
           <>
             <DevTools />

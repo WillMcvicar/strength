@@ -103,6 +103,12 @@ function Review({ review, ending }: { review: ReviewView; ending: boolean }) {
           {review.title}
         </Text>
         <Text style={[type.body, { color: c.inkMuted }]}>{review.summary}</Text>
+        {review.mostlyMissed && (
+          <Text style={[type.body, { color: c.ink }]}>
+            You did fewer than half of this cycle’s sessions. The suggestions don’t allow for that,
+            so keep your current 1RMs if you’d rather repeat these loads.
+          </Text>
+        )}
         {review.showTip && (
           <TipCard tip="tip_first_review" onDismiss={() => void actions.dismissTip()} />
         )}
@@ -138,14 +144,18 @@ function Review({ review, ending }: { review: ReviewView; ending: boolean }) {
           onPress={() => void submit(current)}
         />
         <View style={styles.secondary}>
-          <Button
-            label="Keep all current"
-            variant="secondary"
-            disabled={actions.busy || !review.isOldest}
-            onPress={() => void keepAll()}
-          />
+          <View style={styles.half}>
+            <Button
+              label="Keep all current"
+              variant="secondary"
+              disabled={actions.busy || !review.isOldest}
+              onPress={() => void keepAll()}
+            />
+          </View>
           {/* FR-3.8: Later leaves the review pending; Today's banner reopens it. */}
-          <Button label="Later" variant="ghost" disabled={actions.busy} onPress={toToday} />
+          <View style={styles.half}>
+            <Button label="Later" variant="ghost" disabled={actions.busy} onPress={toToday} />
+          </View>
         </View>
       </BottomBar>
       {editing && (
@@ -204,5 +214,6 @@ function Review({ review, ending }: { review: ReviewView; ending: boolean }) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.screen, gap: spacing.cardGap },
+  half: { flexGrow: 1, flexBasis: 140 },
   secondary: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
 });

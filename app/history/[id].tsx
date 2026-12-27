@@ -11,6 +11,7 @@ import {
   type SessionSetView,
   type SessionView,
 } from '@/features/session';
+import { Figures } from '@/ui/components/Figures';
 import { BackHeader } from '@/ui/components/BackHeader';
 import { BottomBar } from '@/ui/components/BottomBar';
 import { Button } from '@/ui/components/Button';
@@ -82,14 +83,7 @@ function Detail({ session }: { session: SessionView }) {
             {message}
           </Text>
         )}
-        <View
-          accessible
-          accessibilityLabel={`${sets}, ${volume.spoken} lifted`}
-          style={[styles.figures, { backgroundColor: c.surface, borderColor: c.line }]}
-        >
-          <Text style={[type.scoreboard, { color: c.ink }]}>{sets}</Text>
-          <Text style={[type.scoreboard, { color: c.ink }]}>{volume.shown}</Text>
-        </View>
+        <Figures values={[sets, volume.shown]} spoken={`${sets}, ${volume.spoken} lifted`} />
         <PrList prs={session.prs} unit={session.unit} />
         {session.exercises.map((exercise) => (
           <ExerciseSets key={exercise.id} exercise={exercise} unit={session.unit} />
@@ -105,7 +99,11 @@ function Detail({ session }: { session: SessionView }) {
           variant="secondary"
           onPress={() => router.push(`/session/${session.id}?edit=1`)}
         />
-        <Button label="Delete workout" variant="ghost" onPress={() => setConfirming(true)} />
+        <Button
+          label="Delete workout"
+          variant="destructiveGhost"
+          onPress={() => setConfirming(true)}
+        />
       </BottomBar>
       <ConfirmSheet
         visible={confirming}
@@ -178,7 +176,9 @@ function SetLine({
       <Text style={[type.label, styles.setLabel, tone]}>{label}</Text>
       {load && <Text style={[type.body, styles.cell, tone, struck]}>{load.shown}</Text>}
       {reps && <Text style={[type.body, styles.cell, tone, struck]}>{reps.shown}</Text>}
-      <Text style={[type.label, { color: failed ? c.ink : c.inkMuted }]}>{status}</Text>
+      <Text style={[type.label, styles.status, { color: failed ? c.ink : c.inkMuted }]}>
+        {status}
+      </Text>
     </View>
   );
 }
@@ -186,18 +186,10 @@ function SetLine({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.screen, gap: spacing.cardGap },
-  figures: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-around',
-    gap: spacing.md,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    padding: spacing.card,
-  },
   card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.card, gap: spacing.xs },
   setLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: spacing.sm },
   setLabel: { minWidth: 40 },
   cell: { minWidth: 72 },
+  status: { marginLeft: 'auto' },
   struck: { textDecorationLine: 'line-through' },
 });

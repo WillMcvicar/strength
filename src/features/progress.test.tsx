@@ -66,7 +66,7 @@ describe('AC-4 PR detection', () => {
 });
 
 describe('First log (C-7)', () => {
-  it("names a session's first-ever skills rather than counting them as new PRs", async () => {
+  it('names a session’s first-ever skills rather than counting them as new PRs', async () => {
     const { first } = await benchTwice();
     const prs = (await readSession(db, first))!.prs;
     expect(prs.prs).toEqual([]);

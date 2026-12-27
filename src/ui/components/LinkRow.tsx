@@ -5,14 +5,16 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { useColors } from '../theme';
 import { radius, spacing, touch } from '../tokens';
 import { useTypography } from '../typography';
+import { Icon, type IconName } from './Icon';
 
 export interface LinkRowProps {
   label: string;
   value?: string;
+  icon?: IconName;
   onPress: () => void;
 }
 
-export function LinkRow({ label, value, onPress }: LinkRowProps) {
+export function LinkRow({ label, value, icon, onPress }: LinkRowProps) {
   const c = useColors();
   const type = useTypography();
   return (
@@ -22,9 +24,10 @@ export function LinkRow({ label, value, onPress }: LinkRowProps) {
       onPress={onPress}
       style={[styles.link, { backgroundColor: c.surface, borderColor: c.line }]}
     >
+      {icon && <Icon name={icon} color={c.plateBlue} />}
       <Text style={[type.body, styles.grow, { color: c.ink }]}>{label}</Text>
       {value !== undefined && <Text style={[type.body, { color: c.inkMuted }]}>{value}</Text>}
-      <Text style={[type.title, { color: c.inkMuted }]}>›</Text>
+      <Icon name="forward" color={c.inkMuted} size={20} />
     </Pressable>
   );
 }
@@ -34,7 +37,7 @@ const styles = StyleSheet.create({
     minHeight: touch.min,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.cardGap,
     borderWidth: 1,
     borderRadius: radius.card,
     padding: spacing.card,

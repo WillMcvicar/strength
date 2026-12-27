@@ -1,12 +1,14 @@
 // FullSheet: a full-screen sheet with a title, scrolling content and its buttons at the bottom,
 // in the thumb zone (DESIGN §6.5). The builder's phase, deload and rule editors use it.
 import type { ReactNode } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useReduceMotion } from '../motion';
 import { useColors } from '../theme';
 import { spacing } from '../tokens';
 import { useTypography } from '../typography';
+import { BottomBar } from './BottomBar';
 
 export interface FullSheetProps {
   title: string;
@@ -24,8 +26,17 @@ export function FullSheet({ title, children, footer, error, onClose }: FullSheet
   const reduceMotion = useReduceMotion();
   return (
     <Modal animationType={reduceMotion ? 'none' : 'slide'} visible onRequestClose={onClose}>
-      <View accessibilityViewIsModal style={[styles.screen, { backgroundColor: c.bg }]}>
-        <ScrollView contentContainerStyle={styles.content}>
+      <SafeAreaView
+        edges={['top']}
+        accessibilityViewIsModal
+        style={[styles.screen, { backgroundColor: c.bg }]}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
           <Text accessibilityRole="header" style={[type.display, { color: c.ink }]}>
             {title}
           </Text>
@@ -36,10 +47,8 @@ export function FullSheet({ title, children, footer, error, onClose }: FullSheet
             </Text>
           )}
         </ScrollView>
-        <View style={[styles.bar, { borderColor: c.line, backgroundColor: c.surface }]}>
-          {footer}
-        </View>
-      </View>
+        <BottomBar>{footer}</BottomBar>
+      </SafeAreaView>
     </Modal>
   );
 }
@@ -47,5 +56,4 @@ export function FullSheet({ title, children, footer, error, onClose }: FullSheet
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.screen, gap: spacing.md },
-  bar: { borderTopWidth: 1, padding: spacing.md, gap: spacing.sm },
 });

@@ -10,6 +10,22 @@ SRS §11 (v1.0 Core Loop, v1.1 Periodisation, v1.2 Insight & Polish).
 
 ### Changed
 
+- A UI pass over every screen, checked in light and dark, on a small phone and at 200% text:
+  - Drawn icons replace typed symbols, and the tabs have icons.
+  - Loads and reps show large numbers with small units, and a session shows each exercise's
+    target ("5 × 5 @ RPE 7–8").
+  - Plan setup, onboarding and the 1RM estimate keep Back beside Next and show how far along
+    you are.
+  - Sheets clear the notch, the home bar and the keyboard.
+  - At large text sizes, set and week rows wrap; numbers no longer split across lines.
+  - "Add warm-up set" fills in a lighter load, halfway to the working sets (AC-74).
+  - After a cycle with fewer than half its sessions done, the review no longer says "Well done",
+    and says its suggestions don't allow for the missed sessions (AC-73).
+  - The beginner templates say the app suggests increases for you to confirm.
+  - Today says when a plan hasn't started yet, and lists workouts done without a plan.
+- "Estimate it for me" saves the test set in History as a "1RM estimate" workout, and it counts for
+  PRs (FR-3.3a).
+- The app is named "Workout Planner" on the home screen.
 - Gym-test findings, round 1 (D-45, `docs/GYM_TEST.md`). Three simulated lifters used the app
   through a week each, and these changes followed:
   - The number keypad shows the pre-filled value selected, and the first key replaces it.
@@ -30,6 +46,12 @@ SRS §11 (v1.0 Core Loop, v1.1 Periodisation, v1.2 Insight & Polish).
 - Two workouts on the same day are always listed in their cycle order (DESIGN §3.8), not in
   the order their records were made.
 
+### Fixed
+
+- Onboarding's "Pick a plan" and "Build a plan" open what they name; both had left you on Today.
+- Swiping back from Today after starting a plan no longer returns to its template or setup.
+- "Build a plan" on an empty Today opens the builder.
+
 ### Added
 
 - Settings (build plan Slice 14, FR-12.1–12.6, FR-5.3, FR-6.2, D-50), under More: units and default
@@ -41,6 +63,7 @@ SRS §11 (v1.0 Core Loop, v1.1 Periodisation, v1.2 Insight & Polish).
   copy of the data it replaces. A file that is damaged or from a newer version changes nothing.
   Today reminds you to back up after 30 days without an export.
 - "Export raw database" on the screen shown when the data can't be opened (DESIGN §4.6).
+- A privacy policy, `docs/PRIVACY.md` (NFR-13).
 - The first deload week explains itself with a one-time tip on Today (FR-6.2).
 - The Skill Library (build plan Slice 13, FR-1.3–1.6, FR-1.9, FR-1.10, AC-60, D-49), under More:
   search every exercise, filter by muscle (main or secondary) and equipment, and show archived

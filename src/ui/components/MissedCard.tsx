@@ -10,6 +10,7 @@ import { useColors } from '../theme';
 import { radius, spacing, touch } from '../tokens';
 import { useTypography } from '../typography';
 import { Button } from './Button';
+import { Icon } from './Icon';
 import { StatusChip } from './StatusChip';
 
 export interface MissedItem {
@@ -70,7 +71,7 @@ export function MissedCard({
               <Text style={[type.body, { color: c.ink }]}>
                 {w.name} · {formatDay(w.date)}
               </Text>
-              <Text style={[type.label, { color: c.inkMuted }]}>›</Text>
+              <Icon name="forward" color={c.inkMuted} size={20} />
             </Pressable>
           ))}
         </View>

@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { appendFileSync, mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import type { ComponentType, ReactNode } from 'react';
+import { StyleSheet, type ViewStyle } from 'react-native';
 
 import type { Db } from '@/data/db';
 import { liveDb, type LiveDb } from '@/data/live';
@@ -52,6 +53,10 @@ jest.mock('@/features/launch', () => ({
     mockLaunch.reopened = true;
     return true;
   },
+  // The root layout opens it; the simulated phone has no root layout.
+  openAfterOnboarding: (href: string | null) => {
+    if (href) mockNav.pending.push({ kind: 'replace', href });
+  },
 }));
 
 let mockUuid = 0;
@@ -61,13 +66,14 @@ jest.mock('expo-crypto', () => ({
 
 export const mockNav = {
   params: {} as Record<string, string>,
-  pending: [] as { kind: 'push' | 'replace' | 'back'; href?: string }[],
+  pending: [] as { kind: 'push' | 'replace' | 'dismissTo' | 'back'; href?: string }[],
 };
 jest.mock('expo-router', () => ({
   router: {
     push: (href: string) => mockNav.pending.push({ kind: 'push', href }),
     navigate: (href: string) => mockNav.pending.push({ kind: 'push', href }),
     replace: (href: string) => mockNav.pending.push({ kind: 'replace', href }),
+    dismissTo: (href: string) => mockNav.pending.push({ kind: 'dismissTo', href }),
     back: () => mockNav.pending.push({ kind: 'back' }),
     canGoBack: () => true,
   },
@@ -369,6 +375,37 @@ export function dumpScreen(): string {
   return out.join('\n');
 }
 
+// ── Accessibility audit (§7.17) ──────────────────────────────────────────────────────────────
+
+const TARGET = 48;
+
+/** Controls on screen with no role, no name, or a target under 48 dp high or wide. */
+export function auditControls(): string[] {
+  const problems: string[] = [];
+  const visit = (n: Node | string) => {
+    if (typeof n === 'string') return;
+    const p = n.props ?? {};
+    if (n.type === 'Modal' && p.visible === false) return;
+    if (typeof p.onClick === 'function' && p.accessible !== false) {
+      const name = ((p.accessibilityLabel as string | undefined) ?? textOf(n)).trim();
+      const style = (StyleSheet.flatten(p.style as ViewStyle) ?? {}) as ViewStyle;
+      const least = (...sizes: unknown[]) =>
+        Math.max(0, ...sizes.filter((v): v is number => typeof v === 'number'));
+      const height = least(style.height, style.minHeight);
+      const width = least(style.width, style.minWidth);
+      if (!p.accessibilityRole && !p.role) problems.push(`no role: "${name}"`);
+      if (!/[\p{L}\p{N}]/u.test(name)) problems.push(`no name: "${name}"`);
+      if (height < TARGET) problems.push(`${height} dp high: "${name}"`);
+      // Without a width a control stretches or wraps its text, so only a set one is checked.
+      if (width > 0 && width < TARGET) problems.push(`${width} dp wide: "${name}"`);
+    }
+    for (const c of n.children ?? []) visit(c);
+  };
+  const json = screen.toJSON() as Node | Node[] | null;
+  for (const n of Array.isArray(json) ? json : json ? [json] : []) visit(n);
+  return problems;
+}
+
 // ── The device ───────────────────────────────────────────────────────────────────────────────
 
 const settle = async (rounds = 6) => {
@@ -506,6 +543,7 @@ export class Phone {
     for (const m of moves) {
       if (m.kind === 'push') this.stack.push(m.href!);
       else if (m.kind === 'replace') this.stack.splice(-1, 1, m.href!);
+      else if (m.kind === 'dismissTo') this.stack.splice(0, this.stack.length, m.href!);
       else this.stack.pop();
     }
     if (!this.stack.length) this.stack.push('/');

@@ -26,5 +26,11 @@ export function TipCard({ tip, onDismiss }: { tip: TipKey; onDismiss: () => void
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.card, gap: spacing.sm },
+  card: {
+    borderWidth: 1,
+    borderRadius: radius.card,
+    padding: spacing.card,
+    paddingBottom: spacing.xs,
+    gap: spacing.xs,
+  },
 });

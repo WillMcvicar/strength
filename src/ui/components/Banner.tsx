@@ -5,10 +5,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useColors } from '../theme';
 import { radius, spacing, touch } from '../tokens';
 import { useTypography } from '../typography';
+import { Icon, type IconName } from './Icon';
 
 export interface BannerProps {
   tone: 'attention' | 'info';
-  icon: string;
+  icon: IconName;
   message: string;
   action: { label: string; onPress: () => void };
   /** Adds a ✕, for a banner the user can wave away (FR-12.8). */
@@ -33,13 +34,7 @@ export function Banner({ tone, icon, message, action, dismiss }: BannerProps) {
       testID="banner"
       style={[styles.banner, { backgroundColor: look.fill, borderColor: look.border }]}
     >
-      <Text
-        importantForAccessibility="no"
-        accessibilityElementsHidden
-        style={[type.title, { color: look.accent }]}
-      >
-        {icon}
-      </Text>
+      <Icon name={icon} color={look.accent} size={20} />
       <Text style={[type.body, styles.message, { color: look.text }]}>{message}</Text>
       <Pressable
         accessibilityRole="button"
@@ -56,7 +51,7 @@ export function Banner({ tone, icon, message, action, dismiss }: BannerProps) {
           onPress={dismiss.onPress}
           style={styles.action}
         >
-          <Text style={[type.label, { color: look.text }]}>✕</Text>
+          <Icon name="close" color={look.text} size={20} />
         </Pressable>
       )}
     </View>

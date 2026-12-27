@@ -9,6 +9,7 @@ import { usePlanOneRms, type PlanOneRmView } from '@/features/oneRms';
 import { usePlanDetail, type PlanDetailView } from '@/features/planDetail';
 import { END_MESSAGES, useEndPlan, usePlanEnding } from '@/features/programSummary';
 import { useScheduleActions, useScheduleHistory } from '@/features/schedule';
+import { Icon } from '@/ui/components/Icon';
 import { BackHeader } from '@/ui/components/BackHeader';
 import { Button } from '@/ui/components/Button';
 import { ConfirmSheet } from '@/ui/components/ConfirmSheet';
@@ -96,7 +97,7 @@ function Detail({ plan }: { plan: PlanDetailView }) {
                 </Text>
                 <Text style={[type.caption, { color: c.inkMuted }]}>{p.summary}</Text>
               </View>
-              {editable && <Text style={[type.body, { color: c.inkMuted }]}>›</Text>}
+              {editable && <Icon name="forward" color={c.inkMuted} size={20} />}
             </Pressable>
           ))}
           {editable && (

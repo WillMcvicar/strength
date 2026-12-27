@@ -30,7 +30,7 @@ can be checked. Its "Done when" check must pass before the next slice starts.
 | 12 | Plan builder | **Done** |
 | 13 | Skill Library | **Done** |
 | 14 | Settings and data safety | **Done** |
-| 15 | Release hardening and v1.0 | |
+| 15 | Release hardening and v1.0 | In progress: code done, release steps to do |
 
 ---
 
@@ -329,6 +329,24 @@ release: store listings ("Data Not Collected") and privacy labels, screenshots, 
 CHANGELOG. Run `/release-check 1.0` before each store build.
 
 - **IDs:** NFR-5, NFR-7, NFR-13, NFR-15. AC-9.
+- **Built:**
+  - AC-9 runs first launch, plan setup, a workout, a review and a backup round trip through the real
+    screens with every network API failing (`test/app/release.test.tsx`). `test/offline.test.ts`
+    checks that `src` and `app` have no network code (NFR-11).
+  - An accessibility check visits every screen: each control has a role, a name and a 48 dp target.
+  - "Estimate it for me" saves its test set as a finished "1RM estimate" session that belongs to no
+    plan and counts for PRs (FR-3.3a step 5). Slice 6 had left this out.
+  - The privacy policy is written (`docs/PRIVACY.md`) and needs hosting.
+- **To do before a store build:**
+  - OQ-1: choose the template exercises, then remove every `TODO(OQ-1)`.
+  - Review `content/explanations.json` (§7.16).
+  - Choose the iOS bundle identifier and Android package name, and set up EAS. `app.json` has neither.
+  - Replace the Expo template's icon and splash screen.
+  - Bundle the full licence texts: the app lists each licence by name only.
+  - Work through `docs/RELEASE_CHECKLIST.md` on an iPhone and an Android phone, including the cold
+    start budget and the deferred rest-timer timing test (D-43).
+  - Host the privacy policy, take the README and store screenshots, and write the store listings.
+  - TestFlight and the Play closed test, with 12+ testers.
 - **Done when:** the closed test has run its full period with no open P1 bugs, and v1.0.0 is live in
   both stores.
 

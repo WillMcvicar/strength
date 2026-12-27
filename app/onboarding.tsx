@@ -1,13 +1,15 @@
-import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Unit } from '@/core';
 import { useCreatePlan } from '@/features/builderActions';
+import { openAfterOnboarding } from '@/features/launch';
 import { useOnboarding } from '@/features/onboarding';
 import { BottomBar } from '@/ui/components/BottomBar';
 import { Button } from '@/ui/components/Button';
+import { Icon } from '@/ui/components/Icon';
+import { StepBar } from '@/ui/components/StepBar';
 import { useColors } from '@/ui/theme';
 import { radius, spacing, touch } from '@/ui/tokens';
 import { useTypography } from '@/ui/typography';
@@ -22,21 +24,13 @@ const UNITS: { value: Unit; label: string; hint: string }[] = [
 export default function OnboardingScreen() {
   const c = useColors();
   const type = useTypography();
-  const { status, complete, saving } = useOnboarding();
+  const { complete, saving } = useOnboarding();
 
   const [step, setStep] = useState(0);
   const [unit, setUnit] = useState<Unit>('kg');
   const [failed, setFailed] = useState(false);
-  const [going, setGoing] = useState<'/plans' | '/' | `/plan/${string}/builder` | null>(null);
   const { create } = useCreatePlan();
   const draft = useRef<string | null>(null);
-
-  // Onboarding closes before navigating, so the stack can't land back here (§7.1 rule 3). The
-  // destination is only mounted once that guard flips, which happens on the live read after the
-  // write, so navigating straight after `complete()` would be dropped.
-  useEffect(() => {
-    if (going !== null && status === 'done') router.replace(going);
-  }, [going, status]);
 
   const finish = async (go: '/plans' | '/' | 'build') => {
     setFailed(false);
@@ -45,8 +39,12 @@ export default function OnboardingScreen() {
     // started after it returns. A retry after a failed save reuses it.
     if (go === 'build' && draft.current === null) draft.current = await create();
     if (go === 'build' && draft.current === null) return setFailed(true);
-    if (!(await complete(unit))) return setFailed(true);
-    setGoing(go === 'build' ? `/plan/${draft.current}/builder` : go);
+    // Finishing flips the root layout's guard, which closes this screen (§7.1 rule 3) and then
+    // opens the choice. It's set first because the guard can flip before `complete` returns.
+    openAfterOnboarding(go === 'build' ? `/plan/${draft.current}/builder` : go);
+    if (await complete(unit)) return;
+    openAfterOnboarding(null);
+    setFailed(true);
   };
 
   return (
@@ -78,14 +76,17 @@ export default function OnboardingScreen() {
                   },
                 ]}
               >
-                <Text style={[type.title, { color: unit === option.value ? c.onPlate : c.ink }]}>
-                  {option.label}
-                </Text>
-                <Text
-                  style={[type.label, { color: unit === option.value ? c.onPlate : c.inkMuted }]}
-                >
-                  {option.hint}
-                </Text>
+                <View style={styles.grow}>
+                  <Text style={[type.title, { color: unit === option.value ? c.onPlate : c.ink }]}>
+                    {option.label}
+                  </Text>
+                  <Text
+                    style={[type.label, { color: unit === option.value ? c.onPlate : c.inkMuted }]}
+                  >
+                    {option.hint}
+                  </Text>
+                </View>
+                {unit === option.value && <Icon name="check" color={c.onPlate} />}
               </Pressable>
             ))}
           </View>
@@ -97,11 +98,11 @@ export default function OnboardingScreen() {
               Your data stays on this phone
             </Text>
             <Text style={[type.body, { color: c.ink }]}>
-              There&apos;s no account and no server. Nothing you log leaves your device.
+              There’s no account and no server. Nothing you log leaves your device.
             </Text>
             <Text style={[type.body, { color: c.ink }]}>
-              That also means it&apos;s yours to keep safe: leave your phone&apos;s backups on, or
-              export your data from Settings now and then.
+              That also means it’s yours to keep safe: leave your phone’s backups on, or export your
+              data from Settings now and then.
             </Text>
           </View>
         )}
@@ -116,35 +117,38 @@ export default function OnboardingScreen() {
             </Text>
             {failed && (
               <Text accessibilityRole="alert" style={[type.body, { color: c.plateRedText }]}>
-                That didn&apos;t save. Try again.
+                That didn’t save. Try again.
               </Text>
             )}
           </View>
         )}
       </ScrollView>
 
-      <BottomBar>
-        {step < 2 ? (
-          <Button label="Next" onPress={() => setStep(step + 1)} />
-        ) : (
-          <>
-            <Button label="Pick a plan" disabled={saving} onPress={() => void finish('/plans')} />
-            <Button
-              label="Build a plan"
-              variant="secondary"
-              disabled={saving}
-              onPress={() => void finish('build')}
-            />
+      {step < 2 ? (
+        <StepBar
+          next={{ label: 'Next', onPress: () => setStep(step + 1) }}
+          back={step > 0 ? { label: 'Back', onPress: () => setStep(step - 1) } : undefined}
+        />
+      ) : (
+        <BottomBar>
+          <Button label="Pick a plan" disabled={saving} onPress={() => void finish('/plans')} />
+          <Button
+            label="Build a plan"
+            variant="secondary"
+            disabled={saving}
+            onPress={() => void finish('build')}
+          />
+          <View style={styles.quiet}>
+            <Button label="Back" variant="ghost" onPress={() => setStep(step - 1)} />
             <Button
               label="Skip for now"
               variant="ghost"
               disabled={saving}
               onPress={() => void finish('/')}
             />
-          </>
-        )}
-        {step > 0 && <Button label="Back" variant="ghost" onPress={() => setStep(step - 1)} />}
-      </BottomBar>
+          </View>
+        </BottomBar>
+      )}
     </SafeAreaView>
   );
 }
@@ -153,11 +157,15 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.screen, gap: spacing.cardGap },
   section: { gap: spacing.cardGap },
+  grow: { flex: 1 },
+  quiet: { flexDirection: 'row', justifyContent: 'space-between' },
   choice: {
     borderWidth: 1,
     borderRadius: radius.card,
     padding: spacing.card,
     minHeight: touch.min,
-    gap: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
 });

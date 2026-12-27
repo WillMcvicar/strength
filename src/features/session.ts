@@ -86,6 +86,15 @@ export interface SessionExerciseView {
   increase: { text: string; amount: string; kg: number } | null;
   /** "Consider reducing the load": the range was missed twice running (FR-3.15). */
   reduceHint: boolean;
+  /**
+   * What the working sets ask for, "3 × 8–12 @ RPE 7–9" (FR-9.2): a row shows only the number to
+   * log. Null when they differ, or were added on the day; a top set names its own target.
+   */
+  target: {
+    sets: number;
+    target: { reps: readonly [number] | readonly [number, number] } | { seconds: number };
+    rpe: { min: number; max: number } | null;
+  } | null;
   sets: SessionSetView[];
 }
 
@@ -140,6 +149,33 @@ const repsTarget = (
   max: number | null,
 ): readonly [number] | readonly [number, number] | null =>
   min === null ? null : max === null || max === min ? [min] : [min, max];
+
+function targetOf(sets: readonly SetLog[]): SessionExerciseView['target'] {
+  const asked = sets.filter(
+    (s) =>
+      !s.isWarmup &&
+      !s.isTopSet &&
+      !s.isAmrap &&
+      (s.prescribedRepsMin !== null || s.prescribedTimeSec !== null),
+  );
+  const [first] = asked;
+  if (!first) return null;
+  const same = asked.every(
+    (s) =>
+      s.prescribedRepsMin === first.prescribedRepsMin &&
+      s.prescribedRepsMax === first.prescribedRepsMax &&
+      s.prescribedTimeSec === first.prescribedTimeSec &&
+      s.targetRpeMin === first.targetRpeMin &&
+      s.targetRpeMax === first.targetRpeMax,
+  );
+  if (!same) return null;
+  const reps = repsTarget(first.prescribedRepsMin, first.prescribedRepsMax);
+  return {
+    sets: asked.length,
+    target: reps ? { reps } : { seconds: first.prescribedTimeSec ?? 0 },
+    rpe: rpeRange(first.targetRpeMin, first.targetRpeMax),
+  };
+}
 
 /** "20 kg × 2" per side, "BW +20 kg" added, "100 kg" otherwise, as the set row shows it. */
 export function loadLabel(kg: number, exercise: SessionExercise, unit: Unit): string {
@@ -240,6 +276,7 @@ export async function readSession(db: Db, sessionId: string): Promise<SessionVie
           ? { text: `↑ ${amount}`, amount, kg: exercise.dpIncreaseKg }
           : null,
       reduceHint: !exercise.wasSubstituted && track !== undefined && showReduceHint(track),
+      target: targetOf(sets),
       sets: sets.map((s) => {
         if (!s.isWarmup) number += 1;
         const rpe = rpeRange(s.targetRpeMin, s.targetRpeMax);

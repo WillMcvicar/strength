@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatLoad, toKg } from '@/core';
 import { useUpdateOneRm } from '@/features/oneRms';
 import { useExerciseDetail, type ExerciseDetailView } from '@/features/progress';
+import { Icon } from '@/ui/components/Icon';
 import { spokenLoad } from '@/ui/components/LoadText';
 import { BackHeader } from '@/ui/components/BackHeader';
 import { Button } from '@/ui/components/Button';
@@ -120,7 +121,7 @@ function Detail({ detail }: { detail: ExerciseDetailView }) {
             >
               <Text style={[type.body, styles.grow, { color: c.ink }]}>{s.name}</Text>
               <Text style={[type.caption, { color: c.inkMuted }]}>{formatDay(s.localDate)}</Text>
-              <Text style={[type.title, { color: c.inkMuted }]}>›</Text>
+              <Icon name="forward" color={c.inkMuted} size={20} />
             </Pressable>
           ))}
         </Section>

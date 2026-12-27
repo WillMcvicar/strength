@@ -2,17 +2,17 @@
 // preview: "Wed 16 → Fri 18, Fri 18 → Sun 20, and 11 more. Plan now ends Sun 18 Oct." A rejected
 // shift's reason replaces the preview and disables Apply (FR-4.6).
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { DateChange, LocalDate } from '@/core';
 
 import { formatDay, formatDayOfMonth, spokenDay } from '../format';
-import { useReduceMotion } from '../motion';
 import { useColors } from '../theme';
 import { radius, spacing, touch } from '../tokens';
 import { useTypography } from '../typography';
 import { Button } from './Button';
-import { sheetStyles } from './MenuSheet';
+import { Icon } from './Icon';
+import { Sheet } from './Sheet';
 
 export type ShiftDirection = 'back' | 'forward';
 
@@ -59,7 +59,6 @@ export function ShiftSheet({
 }: ShiftSheetProps) {
   const c = useColors();
   const type = useTypography();
-  const reduceMotion = useReduceMotion();
   const [direction, setDirection] = useState<ShiftDirection>(initialDirection);
   const [days, setDays] = useState(1);
   if (!visible) return null;
@@ -104,66 +103,51 @@ export function ShiftSheet({
           { borderColor: c.line, backgroundColor: c.surface, opacity: disabled ? 0.4 : 1 },
         ]}
       >
-        <Text style={[type.label, { color: c.ink }]}>{delta < 0 ? '−' : '+'}</Text>
+        <Icon name={delta < 0 ? 'minus' : 'plus'} color={c.ink} />
       </Pressable>
     );
   };
 
   return (
-    <Modal
-      transparent
-      animationType={reduceMotion ? 'none' : 'slide'}
-      visible
-      onRequestClose={onCancel}
-    >
-      <View style={sheetStyles.backdrop}>
-        <View
-          accessibilityViewIsModal
-          style={[sheetStyles.sheet, { backgroundColor: c.surface, borderColor: c.line }]}
-        >
-          <Text accessibilityRole="header" style={[type.title, { color: c.ink }]}>
-            Shift the plan
-          </Text>
-          <Text style={[type.body, { color: c.inkMuted }]}>
-            {workoutName} and every workout after it move together, keeping their spacing.
-          </Text>
-          <View accessibilityRole="radiogroup" accessibilityLabel="Direction" style={styles.row}>
-            {choice('back', 'Push back')}
-            {choice('forward', 'Pull forward')}
-          </View>
-          <View style={styles.row}>
-            {step(-1, 'One day fewer')}
-            <Text
-              accessibilityLiveRegion="polite"
-              style={[type.title, styles.days, { color: c.ink }]}
-            >
-              {days} {days === 1 ? 'day' : 'days'}
-            </Text>
-            {step(1, 'One day more')}
-          </View>
-          {text ? (
-            <Text
-              accessibilityLiveRegion="polite"
-              accessibilityLabel={text.spoken}
-              style={[type.body, { color: c.ink }]}
-            >
-              {text.shown}
-            </Text>
-          ) : null}
-          {!result.ok || error ? (
-            <Text accessibilityRole="alert" style={[type.body, { color: c.plateRedText }]}>
-              {result.ok ? error : result.message}
-            </Text>
-          ) : null}
-          <Button
-            label={`${direction === 'back' ? 'Push back' : 'Pull forward'} ${days} ${days === 1 ? 'day' : 'days'}`}
-            disabled={!result.ok || busy}
-            onPress={() => onApply(offset)}
-          />
-          <Button label="Cancel" variant="ghost" onPress={onCancel} />
-        </View>
+    <Sheet onClose={onCancel}>
+      <Text accessibilityRole="header" style={[type.title, { color: c.ink }]}>
+        Shift the plan
+      </Text>
+      <Text style={[type.body, { color: c.inkMuted }]}>
+        {workoutName} and every workout after it move together, keeping their spacing.
+      </Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Direction" style={styles.row}>
+        {choice('back', 'Push back')}
+        {choice('forward', 'Pull forward')}
       </View>
-    </Modal>
+      <View style={styles.row}>
+        {step(-1, 'One day fewer')}
+        <Text accessibilityLiveRegion="polite" style={[type.title, styles.days, { color: c.ink }]}>
+          {days} {days === 1 ? 'day' : 'days'}
+        </Text>
+        {step(1, 'One day more')}
+      </View>
+      {text ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={text.spoken}
+          style={[type.body, { color: c.ink }]}
+        >
+          {text.shown}
+        </Text>
+      ) : null}
+      {!result.ok || error ? (
+        <Text accessibilityRole="alert" style={[type.body, { color: c.plateRedText }]}>
+          {result.ok ? error : result.message}
+        </Text>
+      ) : null}
+      <Button
+        label={`${direction === 'back' ? 'Push back' : 'Pull forward'} ${days} ${days === 1 ? 'day' : 'days'}`}
+        disabled={!result.ok || busy}
+        onPress={() => onApply(offset)}
+      />
+      <Button label="Cancel" variant="ghost" onPress={onCancel} />
+    </Sheet>
   );
 }
 
